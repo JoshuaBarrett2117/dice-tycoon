@@ -1,5 +1,5 @@
 import './style.css';
-import { BOARD_CFGS, BOARD_IDS, type BoardId, CHARACTERS, CHAR_IDS, FREE_CHAR_IDS, PAID_CHAR_IDS, THEMES, THEME_IDS, achievementView, applyDigest, computeStats, dailyView, digestRecord, entryFromRecord, type BotDifficulty, type ThemeId, type CharId, type GameRecord, type RoomBrief, type SeatConfig } from '@dt/shared';
+import { BOARD_CFGS, BOARD_IDS, type BoardId, CHARACTERS, CHAR_IDS, charStats, FREE_CHAR_IDS, PAID_CHAR_IDS, THEMES, THEME_IDS, achievementView, applyDigest, computeStats, dailyView, digestRecord, entryFromRecord, type BotDifficulty, type ThemeId, type CharId, type GameRecord, type RoomBrief, type SeatConfig } from '@dt/shared';
 import { deleteHistory, loadHistory, loadQuests, saveQuests, loadProfile, loadReplay, loadTheme, loadBoard, saveBoard, pushHistory, saveProfile, saveTheme } from './core/store';
 import * as A from './account';
 import { AU } from './audio/audio';
@@ -93,6 +93,7 @@ function showMenu(msg = '') {
     </div>
     <div class="subbtns">
       <button class="pill" id="watch">${glyph('eye')}观战列表</button>
+      <button class="pill" id="stats">${glyph('book')}角色能力值</button>
       <button class="pill" id="prof">${glyph('book')}档案与历史</button>
       <button class="pill" id="acct">${glyph('user')}账号${A.savedToken() ? '<i class="dot"></i>' : ''}</button>
       <label class="pill fbtn" tabindex="0">${glyph('upload')}导入回放 JSON<input id="rfile" type="file" accept=".json,application/json" hidden></label>
@@ -134,6 +135,7 @@ function showMenu(msg = '') {
   m.querySelector<HTMLButtonElement>('#quick')!.onclick = () => { save(); void startQuick(); };
   m.querySelector<HTMLButtonElement>('#watch')!.onclick = () => { save(); showRooms(); };
   m.querySelector<HTMLButtonElement>('#prof')!.onclick = () => { save(); showProfile(); };
+  m.querySelector<HTMLButtonElement>('#stats')!.onclick = () => { AU.unlock(); AU.play('click'); showCharStats(m); };
   m.querySelector<HTMLButtonElement>('#acct')!.onclick = () => { save(); void showAccount(); };
   const fl = m.querySelector<HTMLElement>('.fbtn')!;
   fl.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); m.querySelector<HTMLInputElement>('#rfile')!.click(); } };
@@ -590,6 +592,27 @@ function teardownGame() {
   document.getElementById('hud')?.remove();
   world?.app.destroy(true, { children: true });
   void newWorld();
+}
+
+/** v1.13：角色能力值详情（所有角色；付费未购买可看不可选） */
+function showCharStats(host: HTMLElement) {
+  host.querySelector('.cstat')?.remove();
+  const d = document.createElement('div');
+  d.className = 'cstat'; d.setAttribute('role', 'dialog'); d.setAttribute('aria-label', '角色能力值');
+  d.style.cssText = 'position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:12px';
+  d.innerHTML = `<div style="background:#1e293b;color:#fff;border-radius:16px;max-width:760px;width:100%;max-height:90vh;overflow:auto;padding:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center"><b style="font-size:18px">角色能力值</b><button class="btn ghost sm" id="csx">关闭</button></div>
+    ${CHAR_IDS.map((c) => { const D = CHARACTERS[c]; const lock = !charUnlocked(c); return `<div style="border-left:4px solid ${D.color};margin:10px 0;padding:6px 10px;background:rgba(255,255,255,.05);border-radius:8px">
+      <b>${esc(D.name)}</b>${lock ? ' <small>（商城解锁，暂不可选用）</small>' : ''}
+      <div style="margin:4px 0;font-size:13px">${esc(D.skill)}</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:2px 12px;font-size:13px">${charStats(c).map((r) => `<span>${r.label}：<b>${r.value}</b></span>`).join('')}</div>
+      <div style="font-size:13px;margin-top:4px">主动技能「${esc(D.active.name)}」：${esc(D.active.desc)}</div></div>`; }).join('')}
+    <div style="font-size:12px;opacity:.7">等级与经验请在「账号 → 角色养成」查看。</div></div>`;
+  host.appendChild(d);
+  const close = () => d.remove();
+  d.querySelector<HTMLButtonElement>('#csx')!.onclick = close;
+  d.onclick = (e) => { if (e.target === d) close(); };
+  d.querySelector<HTMLButtonElement>('#csx')!.focus();
 }
 
 /** 菜单 / 账号 / 大厅等全屏页：挂在 body 上（不随 1280×720 舞台缩放），按真实视口自适应，竖屏手机也能用 */

@@ -39,3 +39,18 @@ export const CHAR_IDS = Object.keys(CHARACTERS) as CharId[];
 export const PAID_CHAR_IDS: CharId[] = ['tang'];
 /** 免费角色（单机、未登录、机器人默认补位） */
 export const FREE_CHAR_IDS = CHAR_IDS.filter((c) => !PAID_CHAR_IDS.includes(c));
+
+/** v1.13：角色能力值展示数据（与 CharacterDef 一一对应，供角色详情面板使用） */
+export interface CharStatRow { key: string; label: string; value: string }
+const pct = (n: number) => `${Math.round(n * 100)}%`;
+export function charStats(id: CharId): CharStatRow[] {
+  const c = CHARACTERS[id];
+  return [
+    { key: 'control', label: '控骰命中率', value: pct(c.control) },
+    { key: 'buildDiscount', label: '建设费折扣', value: c.buildDiscount ? `-${pct(c.buildDiscount)}` : '无' },
+    { key: 'takeoverDiscount', label: '收购价折扣', value: c.takeoverDiscount ? `-${pct(c.takeoverDiscount)}` : '无' },
+    { key: 'tollBonus', label: '过路费加成', value: c.tollBonus ? `+${pct(c.tollBonus)}` : '无' },
+    { key: 'tollCut', label: '被收过路费减免', value: c.tollCut ? `-${pct(c.tollCut)}` : '无' },
+    { key: 'salaryBonus', label: '月薪加成', value: c.salaryBonus ? `+${pct(c.salaryBonus)}` : '无' },
+  ];
+}

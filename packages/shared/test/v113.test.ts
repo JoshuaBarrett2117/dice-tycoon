@@ -55,3 +55,19 @@ describe('v1.13 收购抵押地产自动解除抵押', () => {
     expect(r.state.tiles[10]).toMatchObject({ owner: 0, mortgaged: false });
   });
 });
+
+import { CHARACTERS, CHAR_IDS, charStats } from '../src';
+describe('v1.13 角色能力值展示', () => {
+  it('展示数据与 CharacterDef 一致', () => {
+    for (const id of CHAR_IDS) {
+      const c = CHARACTERS[id]; const m = Object.fromEntries(charStats(id).map((r) => [r.key, r.value]));
+      expect(m.control).toBe(`${Math.round(c.control * 100)}%`);
+      expect(m.buildDiscount === '无').toBe(c.buildDiscount === 0);
+      expect(m.takeoverDiscount === '无').toBe(c.takeoverDiscount === 0);
+      expect(m.tollBonus === '无').toBe(c.tollBonus === 0);
+      expect(m.tollCut === '无').toBe(c.tollCut === 0);
+      expect(m.salaryBonus === '无').toBe(c.salaryBonus === 0);
+    }
+    expect(charStats('panda').find((r) => r.key === 'buildDiscount')!.value).toBe('-15%');
+  });
+});
