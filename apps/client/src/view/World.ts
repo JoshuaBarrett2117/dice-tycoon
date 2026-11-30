@@ -220,7 +220,15 @@ export class World {
     if (setOwner != null) g.rect(-lw / 2, -ld / 2, lw, ld).stroke({ width: 3, color: 0xffd23f });
     g.rect(-lw / 2, ld / 2 - band, lw, band).fill(hexNum(col));
     g.rect(-lw / 2, ld / 2 - band, lw, 3).fill({ color: 0xffffff, alpha: 0.28 });
+    if (d.kind === 'tour') {
+      // 景区特殊样式：天蓝双层边框 + 斜纹底纹 + 旗帜徽章（与城市格一眼区分）
+      g.rect(-lw / 2 + 2, -ld / 2 + 2, lw - 4, ld - 4).stroke({ width: 2, color: 0x0ea5e9 });
+      g.rect(-lw / 2, -ld / 2, lw, ld).stroke({ width: 1.5, color: 0xffffff, alpha: 0.9 });
+      for (let k = -ld; k < lw; k += 10) g.moveTo(-lw / 2 + k, ld / 2 - band).lineTo(-lw / 2 + k + 8, -ld / 2 + 4).stroke({ width: 1, color: 0x0ea5e9, alpha: 0.12 });
+      g.circle(0, -ld * 0.3, 11).fill(0x0ea5e9).stroke({ width: 1.5, color: 0xffffff });
+    }
     inner.addChild(g);
+    if (d.kind === 'tour') { const f = txt('⚑', 14, 0xffffff); f.anchor.set(0.5); f.position.set(0, -ld * 0.3); inner.addChild(f); }
     if (t.mortgaged) {
       // 抵押中：灰色蒙层 + 斜杠
       const m = new Graphics();
@@ -236,7 +244,7 @@ export class World {
     else if (spc) { sub = txt(spc.kind === 'teleport' ? '⇄' : '¥', 32, spc.kind === 'teleport' ? 0x06b6d4 : 0xe5a800); sub.y = -ld * 0.16; }
     else if (d.kind === 'card') { sub = txt('?', 34, hexNum(col)); sub.y = -ld * 0.16; }
     else if (d.kind === 'tax') sub = txt('税', 22, 0x64748b);
-    else if (d.kind === 'tour') sub = txt(`观光地 ¥${d.price}万`, 10, 0x0b6e9e);
+    else if (d.kind === 'tour') sub = txt(`景区 ¥${d.price}万`, 10, 0x0b6e9e);
     else sub = txt(`¥${d.price}万`, 10, TH.subText);
     sub.anchor.set(0.5);
     if (own) sub.y = ld / 2 - band - 7; else if (d.kind !== 'card' && !spc) sub.y = -ld * 0.08;
