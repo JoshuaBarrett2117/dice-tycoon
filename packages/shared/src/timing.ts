@@ -26,6 +26,7 @@ export const ANIM = {
   takeover: 1300,
   takeoverShort: 900,
   shopBuy: 400,
+  shopSell: 400,
   sell: 500,
   bankrupt: 1500,
   card: 1400,

@@ -44,6 +44,7 @@ export function createGame(cfg: GameConfig): GameState {
     ...(cfg.board && cfg.board !== 'classic' ? { board: cfg.board } : {}),
     ...(cfg.itemsV8 ? { itemsV8: true } : {}),
     ...(cfg.v19 ? { v19: true } : {}),
+    ...(cfg.v113 ? { v113: true } : {}),
     phase: 'roll', pending: null, festivalTile: null, globalEvent: null, roadblocks: [], winner: null, winReason: null,
   };
   // 开局发牌（走引擎 RNG，保证可回放）
@@ -109,7 +110,9 @@ export function takeoverCost(s: GameState, seat: number, i: number): number {
   const disc = CHARACTERS[s.seats[seat].charId].takeoverDiscount;
   const li = s.seats[seat].liDiscount ? RULES.liSkillTakeover : 1;
   const mort = s.v19 && s.tiles[i].mortgaged ? RULES.mortgagedTakeoverMult : 1;
-  return Math.round(investedValue(s, i) * RULES.takeoverMult * (1 - disc) * li * mort);
+  const base = Math.round(investedValue(s, i) * RULES.takeoverMult * (1 - disc) * li * mort);
+  // v1.13：收购抵押地产后自动解除抵押，买家另付赎回金（给银行）
+  return s.v113 && s.tiles[i].mortgaged ? base + redeemCost(s, i) : base;
 }
 
 /** 总资产 = 现金 + 地产投入；抵押中的地产已把得款计入现金，故只计「投入 − 赎回价」的净值，避免重复计算 */
@@ -161,6 +164,9 @@ export function applyAction(state: GameState, seat: number, action: Action): App
     if (err) return { ok: false, error: err };
   } else if (action.type === 'buyItem') {
     const err = buyItem(ctx, seat, action.item);
+    if (err) return { ok: false, error: err };
+  } else if (action.type === 'sellItem') {
+    const err = sellItem(ctx, seat, action.item);
     if (err) return { ok: false, error: err };
   } else if (action.type === 'mortgage' || action.type === 'redeem') {
     const err = mortgageAction(ctx, seat, action.type, action.tile);
@@ -548,6 +554,7 @@ function useItem(ctx: Ctx, seat: number, item: ItemId, target?: number): string 
   switch (item) {
     case 'forceBuy': {
       const t = s.tiles[target!], from = t.owner!;
+      if (s.v113) t.mortgaged = false;
       t.owner = seat; // 建筑等级与抵押状态原样保留；卡本身即对价，不另付钱
       ctx.ev.push({ t: 'takeover', seat, from, tile: target!, cost: 0 });
       checkWin(ctx);
@@ -607,6 +614,22 @@ function buyItem(ctx: Ctx, seat: number, item: ItemId): string | null {
   p.items.push(item);
   ctx.ev.push({ t: 'shopBuy', seat, item, cost });
   ctx.ev.push({ t: 'itemGained', seat, item });
+  return null;
+}
+
+/** v1.13 道具售出：自己回合掷骰阶段，按购买价 8 折（向下取整）回收现金 */
+export function sellPrice(item: ItemId): number { return Math.floor(ITEM_PRICES[item] * RULES.itemSellRatio); }
+function sellItem(ctx: Ctx, seat: number, item: ItemId): string | null {
+  const s = ctx.s, p = s.seats[seat];
+  if (!s.v113) return '本局不支持售出道具';
+  if (s.phase !== 'roll') return '当前不能使用商店';
+  if (!(ITEM_IDS as readonly string[]).includes(item)) return '未知道具';
+  const k = p.items.indexOf(item);
+  if (k < 0) return '手牌中没有该道具';
+  const gain = sellPrice(item);
+  p.items.splice(k, 1);
+  p.cash += gain;
+  ctx.ev.push({ t: 'shopSell', seat, item, gain });
   return null;
 }
 
@@ -704,7 +727,10 @@ function doChoose(ctx: Ctx, seat: number, idx: number) {
       const owner = s.tiles[i].owner!;
       if (o.cost > p.cash || owner === seat) break;
       p.cash -= o.cost;
-      s.seats[owner].cash += o.cost;
+      if (s.v113 && s.tiles[i].mortgaged) {
+        s.seats[owner].cash += o.cost - redeemCost(s, i); // 赎回金归银行
+        s.tiles[i].mortgaged = false;
+      } else s.seats[owner].cash += o.cost;
       s.tiles[i].owner = seat;
       p.liDiscount = false;
       ctx.ev.push({ t: 'takeover', seat, from: owner, tile: i, cost: o.cost });

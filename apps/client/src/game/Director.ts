@@ -7,6 +7,7 @@ import {
   actorOf, controlOf, investedValue, mortgageValue, redeemCost, tollOf, totalAssets,
   GLOBAL_EVENTS,
   type Action, type GameEvent, type GameRecord, type GameState, type ItemId, type Pending, type WinReason,
+  sellPrice,
 } from '@dt/shared';
 import { loadTheme } from '../core/store';
 import { AU } from '../audio/audio';
@@ -187,7 +188,7 @@ export class Director {
       const price = ITEM_PRICES[id];
       const why = me.items.length >= RULES.itemMax ? '手牌已满' : me.cash < price ? '现金不足' : '';
       return { id, name: ITEMS[id].name, desc: ITEMS[id].desc, price, can: !why, why, go: () => press({ type: 'buyItem', item: id }) };
-    }), me.cash);
+    }), me.cash, s.v113 ? me.items.map((id) => ({ id, name: ITEMS[id].name, gain: sellPrice(id), go: () => press({ type: 'sellItem', item: id }) })) : []);
   }
 
   private propsOf(s: GameState, seat: number) { return s.tiles.filter((t) => t.owner === seat).length; }
@@ -379,6 +380,12 @@ export class Director {
         AU.play('cash');
         this.addCash(e.seat, -e.cost);
         H.toast(`${vm.seats[e.seat].name} 在商店购买了 ${ITEMS[e.item].name}`, GRAD.green);
+        await sleep(300);
+        break;
+      case 'shopSell':
+        AU.play('cash');
+        this.addCash(e.seat, e.gain);
+        H.toast(`${vm.seats[e.seat].name} 售出了 ${ITEMS[e.item].name}（+¥${e.gain} 万）`, GRAD.green);
         await sleep(300);
         break;
       case 'itemGained':

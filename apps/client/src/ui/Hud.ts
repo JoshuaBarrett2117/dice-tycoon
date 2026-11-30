@@ -182,7 +182,7 @@ export class Hud {
   }
 
   /** v1.9 对局商店面板（复用地产面板的浮层） */
-  showShop(rows: { id: string; name: string; desc: string; price: number; can: boolean; why: string; go: () => void }[], cash: number) {
+  showShop(rows: { id: string; name: string; desc: string; price: number; can: boolean; why: string; go: () => void }[], cash: number, sells: { id: string; name: string; gain: number; go: () => void }[] = []) {
     const box = $(this.stage, '#props');
     const close = () => { box.classList.remove('show'); box.innerHTML = ''; };
     box.innerHTML = `<div class="pn shop"><div class="ph">对局商店 · 现金 ¥${cash} 万<button class="x">✕</button></div><div class="pl"></div><div class="pf">自己回合掷骰前可购买；手牌上限 3，满了不能买；机器人不使用商店</div></div>`;
@@ -197,6 +197,21 @@ export class Hud {
       d.appendChild(b);
       list.appendChild(d);
     });
+    if (sells.length) {
+      const h = document.createElement('div');
+      h.className = 'pr'; h.innerHTML = '<b>售出手牌（购买价 8 折）</b>';
+      list.appendChild(h);
+      sells.forEach((r) => {
+        const d = document.createElement('div');
+        d.className = 'pr';
+        d.innerHTML = `${icon(r.id, 30)}<b>${esc(r.name)}</b><span>售出可得 ¥${r.gain} 万</span>`;
+        const b = document.createElement('button');
+        b.textContent = `售出 +¥${r.gain}万`; b.title = `售出 ${r.name}`;
+        b.onclick = (e) => { e.stopPropagation(); close(); r.go(); };
+        d.appendChild(b);
+        list.appendChild(d);
+      });
+    }
     $(box, '.x').onclick = (e) => { e.stopPropagation(); close(); };
     box.classList.add('show');
   }

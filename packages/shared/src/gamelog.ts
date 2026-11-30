@@ -62,6 +62,7 @@ export function logOf(s: GameState, e: GameEvent, round: number): LogEntry | nul
     case 'airport': return mk(e.seat, 'misc', '抵达环球航班，下回合可起飞');
     case 'itemGained': return mk(e.seat, 'use', `获得道具「${ITEMS[e.item].name}」`);
     case 'itemUsed': return mk(e.seat, 'use', `使用道具「${ITEMS[e.item].name}」`);
+    case 'shopSell': return mk(e.seat, 'use', `在商店售出「${ITEMS[e.item].name}」，获得 ¥${e.gain} 万`);
     case 'shopBuy': return mk(e.seat, 'use', `在商店购买「${ITEMS[e.item].name}」，花费 ¥${e.cost} 万`);
     case 'skillUsed': return mk(e.seat, 'use', `发动技能「${e.text}」（${CHARACTERS[e.charId].name}）`);
     case 'roadblockPlaced': return mk(e.seat, 'use', `在 ${t(e.tile)} 放置路障`);
