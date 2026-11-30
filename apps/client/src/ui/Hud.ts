@@ -243,20 +243,28 @@ export class Hud {
   toggleLog(open?: boolean) { this.logOpen = open ?? !this.logOpen; this.renderLog(); }
 
   /** 我的地产面板：抵押 / 赎回入口 */
-  showProps(rows: { name: string; info: string; action: string; can: boolean; mortgaged: boolean; go: () => void }[]) {
+  showProps(groups: { title: string; color: string; total: number; missing: string[]; rows: { name: string; info: string; action: string; can: boolean; mortgaged: boolean; go: () => void }[] }[]) {
     const box = $(this.stage, '#props');
     const close = () => { box.classList.remove('show'); box.innerHTML = ''; };
-    box.innerHTML = `<div class="pn"><div class="ph">我的地产 · 抵押 / 赎回<button class="x">✕</button></div><div class="pl"></div><div class="pf">抵押得款 = 投入 ×50%；赎回价 = 得款 ×110%；抵押中的地产不收过路费、不可升级，也不计入独占胜利</div></div>`;
+    box.innerHTML = `<div class="pn"><div class="ph">我的地产 · 抵押 / 赎回<button class="x">✕</button></div><div class="pl"></div><div class="pf">抵押得款 = 投入 ×50%；赎回价 = 得款 ×110%；抵押中的地产不收过路费、不可升级，也不计入独占胜利。色块与地图格子同色</div></div>`;
     const list = $(box, '.pl');
-    rows.forEach((r) => {
-      const d = document.createElement('div');
-      d.className = 'pr' + (r.mortgaged ? ' mg' : '');
-      d.innerHTML = `<b>${esc(r.name)}</b><span>${esc(r.info)}</span>`;
-      const b = document.createElement('button');
-      b.textContent = r.action; b.disabled = !r.can;
-      b.onclick = (e) => { e.stopPropagation(); close(); r.go(); };
-      d.appendChild(b);
-      list.appendChild(d);
+    groups.forEach((g) => {
+      const h = document.createElement('div');
+      h.className = 'pg';
+      h.style.borderLeft = `8px solid ${g.color}`;
+      h.innerHTML = `<b>${esc(g.title)}</b><span>${g.total - g.missing.length}/${g.total}${g.missing.length ? ' · 缺：' + esc(g.missing.join('、')) : ' · 已集齐'}</span>`;
+      list.appendChild(h);
+      g.rows.forEach((r) => {
+        const d = document.createElement('div');
+        d.className = 'pr' + (r.mortgaged ? ' mg' : '');
+        d.style.borderLeft = `8px solid ${g.color}`;
+        d.innerHTML = `<b>${esc(r.name)}</b><span>${esc(r.info)}</span>`;
+        const b = document.createElement('button');
+        b.textContent = r.action; b.disabled = !r.can;
+        b.onclick = (e) => { e.stopPropagation(); close(); r.go(); };
+        d.appendChild(b);
+        list.appendChild(d);
+      });
     });
     $(box, '.x').onclick = (e) => { e.stopPropagation(); close(); };
     box.classList.add('show');

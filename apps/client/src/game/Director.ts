@@ -166,8 +166,9 @@ export class Director {
     if (!mine.length) return [];
     return [{
       label: `地产 ${mine.length}`, title: '查看自己的地产，抵押换现金 / 赎回',
-      on: () => this.hud.showProps(
-        mine.map((i) => {
+      on: () => {
+        const B = boardOf(s);
+        const mk = (i: number) => {
           const m = s.tiles[i].mortgaged;
           return {
             name: this.bd[i].name, info: `投入 ¥${investedValue(s, i)} 万${m ? ' · 抵押中' : ` · 过路费 ¥${tollOf(s, i)} 万`}`,
@@ -176,8 +177,17 @@ export class Director {
             mortgaged: m,
             go: () => press({ type: m ? 'redeem' : 'mortgage', tile: i }),
           };
-        }),
-      ),
+        };
+        const defs: { title: string; color: string; tiles: number[] }[] = [
+          ...(Object.keys(B.groups) as (keyof typeof B.groups)[]).map((g) => ({ title: `色组 ${String(g).slice(1)}`, color: GROUP_COLOR[g], tiles: B.groups[g] })),
+          { title: '景区', color: GROUP_COLOR.tour, tiles: B.tours },
+        ];
+        this.hud.showProps(defs.filter((d) => d.tiles.some((i) => s.tiles[i].owner === this.me)).map((d) => ({
+          title: d.title, color: d.color, total: d.tiles.length,
+          missing: d.tiles.filter((i) => s.tiles[i].owner !== this.me).map((i) => `${this.bd[i].name}${s.tiles[i].owner != null ? '（他人）' : '（无主）'}`),
+          rows: d.tiles.filter((i) => s.tiles[i].owner === this.me).map(mk),
+        })));
+      },
     }];
   }
 

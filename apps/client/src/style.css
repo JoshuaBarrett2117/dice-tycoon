@@ -702,3 +702,6 @@ button { font-family: inherit; }
 #logp .lr em { font-style: normal; opacity: .55; margin-right: 4px; } #logp .lr b { color: #ffe14a; margin-right: 4px; }
 #logp .lr.c-trade b { color: #7cff6b; } #logp .lr.c-money b { color: #7fd8ff; } #logp .lr.c-auction b { color: #ffa6f0; }
 #logp .le { opacity: .6; text-align: center; padding: 10px; }
+
+#props .pg { display: flex; flex-direction: column; gap: 2px; padding: 4px 10px; margin-top: 4px; border-radius: 8px; background: #eef3ff; font-size: 13px; }
+#props .pg span { color: #6b7699; font-size: 12px; font-weight: 700; }
