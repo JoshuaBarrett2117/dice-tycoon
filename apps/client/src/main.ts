@@ -52,11 +52,43 @@ document.querySelector<HTMLButtonElement>('#rotate .rexit')?.addEventListener('c
 
 async function boot() {
   await Promise.all([newWorld(), document.fonts.ready]);
-  showMenu();
+  // v1.13：访问首页优先要求登录——已登录直接进首页；未登录弹出「登录 / 游客体验」入口（本次访问选过游客则不再重复弹）
+  if (!A.savedToken() && !guestChosen()) showGate(); else showMenu();
+}
+
+const GUEST_KEY = 'dt.guest.session';
+const guestChosen = () => { try { return sessionStorage.getItem(GUEST_KEY) === '1'; } catch { return false; } };
+/** 登录入口：登录 / 注册 或 游客体验（游客 = 现有本地档案单机流程，功能不变） */
+function showGate(note = '', ok = false) {
+  const o = overlay('lobby gate');
+  o.innerHTML = `<div class="gatebox" role="dialog" aria-label="登录入口">
+    <div class="gart">${K.img(charPng('jin'), '', '')}${K.img(charPng('li'), '', '')}${K.img(charPng('wang'), '', '')}</div>
+    <div class="logo st3">掷富天下</div>
+    <div class="tag">网页大富翁 · ${VERSION}</div>
+    <div class="gcard">
+      <label class="inp col"><span>用户名</span><input id="gu" maxlength="20" autocomplete="username" placeholder="3–20 位字母 / 数字" value="${esc(lastUser)}"></label>
+      <label class="inp col"><span>密码</span><input id="gp" type="password" maxlength="72" autocomplete="current-password" placeholder="至少 6 位"></label>
+      <div class="row2"><button class="btn gold lg" id="gli">登录</button><button class="btn blue lg" id="grg">注册新账号</button></div>
+      ${noteHtml(note, ok)}
+      <div class="gor"><span>或</span></div>
+      <button class="btn ghost lg" id="gguest">游客体验</button>
+      <div class="hint xs">登录后可养成角色、在商城购买外观、参与联机段位与结算金币奖励；游客可单机对战，不可使用付费角色联机、不可在商城购买。新账号赠送 200 金币。</div>
+    </div></div>`;
+  const go = (mode: 'login' | 'register') => async () => {
+    const u = o.querySelector<HTMLInputElement>('#gu')!.value.trim(), p = o.querySelector<HTMLInputElement>('#gp')!.value;
+    lastUser = u;
+    if (!u || !p) { showGate('请输入用户名和密码'); return; }
+    try { await A.authenticate(prefs.server, mode, u, p); showMenu(mode === 'login' ? '登录成功，欢迎回来！' : '注册成功，已赠送 200 金币'); } catch (e) { showGate((e as Error).message); }
+  };
+  o.querySelector<HTMLButtonElement>('#gli')!.onclick = go('login');
+  o.querySelector<HTMLButtonElement>('#grg')!.onclick = go('register');
+  o.querySelector<HTMLInputElement>('#gp')!.onkeydown = (e) => { if (e.key === 'Enter') void go('login')(); };
+  o.querySelector<HTMLButtonElement>('#gguest')!.onclick = () => { try { sessionStorage.setItem(GUEST_KEY, '1'); } catch { /* ignore */ } AU.unlock(); AU.play('click'); showMenu(); };
+  o.querySelector<HTMLInputElement>('#gu')!.focus();
 }
 
 // ───────────────────────── 主菜单 ─────────────────────────
-export const VERSION = 'v1.11';
+export const VERSION = 'v1.13';
 /** 付费角色需登录且已购才可选；免费角色恒可选 */
 const charUnlocked = (c: CharId) => !PAID_CHAR_IDS.includes(c) || A.ownedChars.has(c);
 function charCards() {
@@ -229,7 +261,7 @@ function renderAccount(o: HTMLElement, acc: A.AccountView, info: A.ShopInfo | nu
   const cats = (info?.categories || []).filter((c) => c.items.length);
   if (!cats.find((c) => c.id === shopCat) && cats[0]) shopCat = cats[0].id;
   const all = cats.flatMap((c) => c.items);
-  const names = (id: string) => (id === 'dice_classic' ? '白玉金边骰子' : all.find((i) => i.id === id)?.name || id);
+  const names = (id: string) => (id === 'dice_plain' ? '普通骰子' : all.find((i) => i.id === id)?.name || id);
   const tr = info?.train ?? { cost: 50, exp: 40, expPerLevel: 100, maxLevel: 20 };
 
   const card = (i: A.Cosmetic | { id: string; kind: string; name: string; price: number; char?: string }, free = false) => {
@@ -250,7 +282,7 @@ function renderAccount(o: HTMLElement, acc: A.AccountView, info: A.ShopInfo | nu
   };
   const curCat = cats.find((c) => c.id === shopCat);
   const shopGrid = !cats.length ? `<div class="empty">${K.img(charPng('panda'), '', '')}<b>商城暂无在售商品</b><span>新品上架后会出现在这里</span></div>`
-    : `<div class="pgrid">${shopCat === 'dice' ? card({ id: 'dice_classic', kind: 'dice', name: '白玉金边骰子', price: 0 }, true) : ''}${(curCat?.items || []).map((i) => card(i)).join('')}${shopCat === 'char' ? `<div class="pcard soon"><div class="pimg"><span class="qm">?</span></div><div class="pname">新角色筹备中</div><div class="psub">更多付费角色即将上架</div><div class="pfoot"><span class="free">敬请期待</span></div></div>` : ''}</div>`;
+    : `<div class="pgrid">${shopCat === 'dice' ? card({ id: 'dice_plain', kind: 'dice', name: '普通骰子', price: 0 }, true) : ''}${(curCat?.items || []).map((i) => card(i)).join('')}${shopCat === 'char' ? `<div class="pcard soon"><div class="pimg"><span class="qm">?</span></div><div class="pname">新角色筹备中</div><div class="psub">更多付费角色即将上架</div><div class="pfoot"><span class="free">敬请期待</span></div></div>` : ''}</div>`;
   const trainGrid = `<div class="tgrid">${CHAR_IDS.map((c) => {
     const p = acc.chars[c] || { exp: 0, level: 1 };
     const locked = !(!PAID_CHAR_IDS.includes(c) || own.has('char_' + c));

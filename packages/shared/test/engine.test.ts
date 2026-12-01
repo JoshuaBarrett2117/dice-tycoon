@@ -1320,6 +1320,7 @@ describe('v1.1 第二张棋盘', () => {
       expect(b.tiles.length).toBe(32);
       expect([0, 8, 16, 24].map((i) => b.tiles[i].corner)).toEqual(['start', 'island', 'festival', 'airport']);
       const sp = Object.values(b.specials);
+      if (id === 'alpine') { expect(b.tiles.some((t) => t.kind === 'lucky')).toBe(true); continue; } // v1.13：第 3 张图用幸运格，不含传送 / 奖金特殊格
       expect(sp.some((x) => x.kind === 'teleport')).toBe(true);
       expect(sp.some((x) => x.kind === 'bonus')).toBe(true);
       for (const [i, x] of Object.entries(b.specials)) { expect(b.tiles[+i].kind).toBe('card'); if (x.to != null) expect(['city', 'tour']).toContain(b.tiles[x.to].kind); }

@@ -181,7 +181,7 @@ export class MatchRoom extends Room {
     const cfg = {
       seed,
       specials: true,
-      itemsV8: true, v19: true, v113: true,
+      itemsV8: true, v19: true, v113: true, v113x: true,
       ...(this.board !== BOARD_DEFAULT ? { board: this.board } : {}),
       seats: this.seats.map((s, i) => ({
         id: s.sessionId ?? `bot-${i}`, name: s.name, charId: s.charId, isBot: s.isBot,
@@ -243,17 +243,24 @@ export class MatchRoom extends Room {
   }
 
   /** v1.3：把名次上报业务服（段位/奖励在那边算）；对局结束只触发一次，失败不影响对局 */
+  private accountOfSeat(seat: number): string | undefined {
+    const sid = this.seats[seat]?.sessionId;
+    return sid ? this.verified.get(sid) : undefined;
+  }
   private settled = false;
   private settleMatch() {
     const g = this.game;
     if (!g || this.settled) return;
     this.settled = true;
-    const results = buildResults(g, (seat) => {
-      const sid = this.seats[seat]?.sessionId;
-      return sid ? this.verified.get(sid) : undefined;
-    });
+    const results = buildResults(g, (seat) => this.accountOfSeat(seat));
     if (results.length === 0) return;
-    void postSettle(`${this.roomId}-${this.recorder?.toRecord(g).seed ?? Date.now()}`, results).then((ok) => track('settle', this.roomId, { ok, players: results.length }));
+    void postSettle(`${this.roomId}-${this.recorder?.toRecord(g).seed ?? Date.now()}`, results).then((rows) => {
+      track('settle', this.roomId, { ok: rows !== null, players: results.length });
+      if (!rows || rows.length === 0) return;
+      // v1.13：把名次奖励 + 额外金币奖励明细发给房间（客户端在结算界面逐项明示；自己的账号才是自己的奖励，按座位匹配）
+      const seats = rows.map((r) => ({ seat: g.seats.findIndex((p, i) => this.accountOfSeat(i) === r.accountId), place: r.place, coins: r.coins, bonus: r.bonus ?? [], bonusCoins: r.bonusCoins ?? 0 })).filter((x) => x.seat >= 0);
+      this.broadcast('settle', { seats });
+    });
   }
 
   private publish(events: GameEvent[]) {

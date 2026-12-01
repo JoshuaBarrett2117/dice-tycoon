@@ -32,6 +32,7 @@ function tileScore(s: GameState, seat: number, i: number): number {
     return (-tollOf(s, i) * L.toll) / 15;
   }
   if (d.kind === 'card') return 0.8;
+  if (d.kind === 'lucky') return 1.2;
   if (d.kind === 'tax') return -Math.min(3, cash / 100);
   if (d.corner === 'island') return -2;
   if (d.corner === 'airport') return 1;

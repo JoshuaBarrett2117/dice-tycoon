@@ -705,3 +705,24 @@ button { font-family: inherit; }
 
 #props .pg { display: flex; flex-direction: column; gap: 2px; padding: 4px 10px; margin-top: 4px; border-radius: 8px; background: #eef3ff; font-size: 13px; }
 #props .pg span { color: #6b7699; font-size: 12px; font-weight: 700; }
+
+/* ───── v1.13 登录入口 + 商业化外观打磨 ───── */
+#overlay.gate { background: radial-gradient(ellipse at 50% 30%, rgba(255,207,46,.22), rgba(8,22,50,.92) 70%); }
+.gatebox { width: min(460px, 100%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.gatebox .gart { display: flex; justify-content: center; align-items: flex-end; height: 110px; gap: 4px; }
+.gatebox .gart img { height: 104px; filter: drop-shadow(0 6px 6px rgba(0,0,0,.35)); }
+.gatebox .gart img:nth-child(2) { height: 124px; }
+.gatebox .tag { padding: 3px 14px; border-radius: 12px; background: rgba(20,35,80,.6); border: 2px solid rgba(255,255,255,.5); font-size: 13px; font-weight: 900; letter-spacing: 1px; }
+.gcard { width: 100%; margin-top: 8px; padding: 18px 20px; border-radius: 24px; background: linear-gradient(rgba(255,255,255,.14), rgba(255,255,255,.06)); border: 2px solid rgba(255,255,255,.35); box-shadow: 0 14px 40px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.4); backdrop-filter: blur(6px); display: flex; flex-direction: column; gap: 10px; }
+.gcard .gor { display: flex; align-items: center; gap: 10px; font-size: 12px; opacity: .8; }
+.gcard .gor:before, .gcard .gor:after { content: ""; flex: 1; height: 1px; background: rgba(255,255,255,.35); }
+.gcard #gguest { width: 100%; }
+.gcard .hint { text-align: center; }
+.big { position: relative; overflow: hidden; }
+.big:after { content: ""; position: absolute; left: -40%; top: 0; width: 30%; height: 100%; background: linear-gradient(100deg, transparent, rgba(255,255,255,.35), transparent); transform: skewX(-18deg); transition: left .5s ease; }
+.big:hover:after { left: 120%; }
+.ch { transition: transform .15s ease, box-shadow .15s ease; }
+.ch:hover { box-shadow: 0 10px 22px rgba(0,0,0,.28); }
+#result .rwd b { color: #b45309; }
+#result .row.r1 { box-shadow: 0 0 0 3px rgba(255,210,63,.55), 0 6px 14px rgba(0,0,0,.18); }
+@media (prefers-reduced-motion: reduce) { .big:after { display: none; } .ch { transition: none; } }

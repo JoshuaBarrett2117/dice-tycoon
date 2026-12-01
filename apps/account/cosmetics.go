@@ -11,7 +11,29 @@ const (
 	KindDice = "dice" // 骰子皮肤
 )
 
-const DiceDefault = "dice_classic" // 免费默认，永远可装备
+// v1.13：免费默认改为朴素的「普通骰子」；白玉金边（dice_classic）改为商城出售（提案价 80 金币）。
+const DiceDefault = "dice_plain" // 免费默认，永远可装备
+const DiceClassic = "dice_classic"
+
+// migrateClassicDice 老账号迁移：此前白玉金边是免费默认，改收费后自动赠送并保持装备，避免正在使用的玩家被收回。
+// 幂等：由 DiceV113 标记保证只迁移一次；赠送的不计入排行榜 assets。
+func migrateClassicDice(a *Account) {
+	if a.DiceV113 {
+		return
+	}
+	a.DiceV113 = true
+	if !a.Cosmetics.has(DiceClassic) {
+		a.Cosmetics.Owned = append(a.Cosmetics.Owned, DiceClassic)
+		sort.Strings(a.Cosmetics.Owned)
+		a.ClassicGift = true
+	}
+	if a.Cosmetics.Equipped == nil {
+		a.Cosmetics.Equipped = map[string]string{}
+	}
+	if a.Cosmetics.Equipped["dice"] == "" {
+		a.Cosmetics.Equipped["dice"] = DiceClassic // 原默认用户继续用白玉金边
+	}
+}
 
 type Cosmetic struct {
 	ID    string `json:"id"`
@@ -38,6 +60,7 @@ func buildCatalog() []Cosmetic {
 		c = append(c, Cosmetic{ID: "skin_" + ch, Kind: KindSkin, Name: charNames[ch] + "·幻彩外观", Price: prices[ch], Char: ch})
 	}
 	c = append(c,
+		Cosmetic{ID: DiceClassic, Kind: KindDice, Name: "白玉金边骰子", Price: 80},
 		Cosmetic{ID: "dice_neon", Kind: KindDice, Name: "幻彩水晶骰子", Price: 120},
 		Cosmetic{ID: "dice_island", Kind: KindDice, Name: "海蓝糖果骰子", Price: 150},
 		Cosmetic{ID: "dice_gold", Kind: KindDice, Name: "宝石金骰子", Price: 200},
@@ -83,6 +106,9 @@ func (c *Cosmetics) has(id string) bool {
 func cosmeticAssets(a *Account) int {
 	n := 0
 	for _, id := range a.Cosmetics.Owned {
+		if id == DiceClassic && a.ClassicGift {
+			continue
+		}
 		if c, ok := cosmeticByID(id); ok {
 			n += c.Price
 		}

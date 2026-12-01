@@ -68,6 +68,64 @@ type PlaceResult struct {
 	AccountID string `json:"accountId"`
 	Place     int    `json:"place"`
 	Char      string `json:"char"`
+	// v1.13 表现数据（可选，旧对战服不带则不参与额外奖励）：终局地产数 / 累计收取过路费（万）/ 终局总资产（万）
+	Props  int `json:"props,omitempty"`
+	TollIn int `json:"tollIn,omitempty"`
+	Assets int `json:"assets,omitempty"`
+}
+
+// BonusItem 额外金币奖励的一项（结算界面逐项明示）
+type BonusItem struct {
+	Key   string `json:"key"`
+	Label string `json:"label"`
+	Coins int    `json:"coins"`
+}
+
+// v1.13 额外金币奖励（提案值）：仅联机对局（Settle 只由对战服上报，单机不计入，防刷）。
+// 维度：地产最多 / 过路费收入最多 / 终局总资产最高；并列者都得；数值须达最低门槛，且至少 2 名真人参与才发放（防单人刷）。
+const (
+	bonusPropsCoins  = 15
+	bonusTollCoins   = 15
+	bonusAssetsCoins = 20
+	bonusPropsMin    = 3   // 至少拥有 3 处地产
+	bonusTollMin     = 30  // 至少收取 30 万过路费
+	bonusAssetsMin   = 300 // 终局总资产至少 300 万
+	bonusMinHumans   = 2
+)
+
+// computeBonuses 返回 accountID → 额外奖励项；rs 已过滤为有效真人。
+func computeBonuses(rs []PlaceResult) map[string][]BonusItem {
+	out := map[string][]BonusItem{}
+	if len(rs) < bonusMinHumans {
+		return out
+	}
+	type dim struct {
+		key, label string
+		coins, min int
+		val        func(PlaceResult) int
+	}
+	dims := []dim{
+		{"props", "地产大亨（地产最多）", bonusPropsCoins, bonusPropsMin, func(r PlaceResult) int { return r.Props }},
+		{"toll", "收租达人（过路费收入最多）", bonusTollCoins, bonusTollMin, func(r PlaceResult) int { return r.TollIn }},
+		{"assets", "富甲一方（总资产最高）", bonusAssetsCoins, bonusAssetsMin, func(r PlaceResult) int { return r.Assets }},
+	}
+	for _, d := range dims {
+		best := 0
+		for _, r := range rs {
+			if v := d.val(r); v > best {
+				best = v
+			}
+		}
+		if best < d.min {
+			continue
+		}
+		for _, r := range rs {
+			if d.val(r) == best {
+				out[r.AccountID] = append(out[r.AccountID], BonusItem{Key: d.key, Label: d.label, Coins: d.coins})
+			}
+		}
+	}
+	return out
 }
 
 type Settlement struct {
@@ -76,8 +134,11 @@ type Settlement struct {
 	Win       bool   `json:"win"`
 	Rating    int    `json:"rating"`
 	Delta     int    `json:"delta"`
-	Coins     int    `json:"coins"`
+	Coins     int    `json:"coins"` // 名次奖励
 	Exp       int    `json:"exp"`
+	// v1.13 额外金币奖励明细；BonusCoins 为其合计（已入账，不含 Coins）
+	Bonus      []BonusItem `json:"bonus,omitempty"`
+	BonusCoins int         `json:"bonusCoins,omitempty"`
 }
 
 func assetsOf(a *Account) int {
@@ -122,6 +183,15 @@ func (s *Store) Settle(matchID string, rs []PlaceResult) ([]Settlement, error) {
 	s.rollLocked(s.clock())
 	seen := map[string]bool{}
 	out := []Settlement{}
+	valid := []PlaceResult{}
+	for _, r := range rs {
+		if _, ok := s.byID[r.AccountID]; ok && !seen[r.AccountID] && r.Place >= 1 && r.Place <= 4 {
+			seen[r.AccountID] = true
+			valid = append(valid, r)
+		}
+	}
+	bonuses := computeBonuses(valid)
+	seen = map[string]bool{}
 	for _, r := range rs {
 		a, ok := s.byID[r.AccountID]
 		if !ok || seen[r.AccountID] || r.Place < 1 || r.Place > 4 {
@@ -140,6 +210,12 @@ func (s *Store) Settle(matchID string, rs []PlaceResult) ([]Settlement, error) {
 			a.SeasonWins++
 		}
 		a.Coins += placeCoins[r.Place]
+		bonus := bonuses[a.ID]
+		bonusCoins := 0
+		for _, b := range bonus {
+			bonusCoins += b.Coins
+		}
+		a.Coins += bonusCoins
 		exp := 0
 		if _, ok := a.Chars[r.Char]; ok {
 			exp = placeExp[r.Place]
@@ -148,7 +224,7 @@ func (s *Store) Settle(matchID string, rs []PlaceResult) ([]Settlement, error) {
 			c.Level = LevelOf(c.Exp)
 			a.Chars[r.Char] = c
 		}
-		out = append(out, Settlement{AccountID: a.ID, Place: r.Place, Win: win, Rating: a.Rating, Delta: delta, Coins: placeCoins[r.Place], Exp: exp})
+		out = append(out, Settlement{AccountID: a.ID, Place: r.Place, Win: win, Rating: a.Rating, Delta: delta, Coins: placeCoins[r.Place], Exp: exp, Bonus: bonus, BonusCoins: bonusCoins})
 	}
 	s.setSet[matchID] = true
 	s.settled = append(s.settled, matchID)

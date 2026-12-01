@@ -16,7 +16,7 @@ export const CELL = 256;
 export const PAD = 6;
 
 export type PipKind = 'enamel' | 'gem' | 'pearl' | 'glow';
-export type Pattern = 'beads' | 'filigree' | 'waves' | 'facets';
+export type Pattern = 'none' | 'beads' | 'filigree' | 'waves' | 'facets';
 export interface DieLook {
   /** 面主色、面边缘渐变色 */
   body: string; bodyEdge: string;
@@ -41,6 +41,15 @@ export interface DieLook {
   fx: { trail: number[]; burst: number[]; ring: number; bubbles?: boolean };
 }
 
+/** v1.13 普通骰子（免费默认）：朴素白底黑点（1、4 点红），无金边 / 发光 / 宝石 / 花纹 */
+const plain: DieLook = {
+  body: '#f7f7f3', bodyEdge: '#dcdcd4', bodyRough: 0.55, bodyMetal: 0, bodyGloss: 0.25,
+  trim: '#ecece6', trimHi: '#ffffff', trimRough: 0.6, trimMetal: 0, trimGloss: 0.2,
+  pipKind: 'enamel', pip: '#25262b', pipHi: '#55565e', red: '#d02030', redHi: '#f06a70',
+  pattern: 'none', clearcoat: 0.12, emissive: 0, rim: [1, 1, 1], rimPower: 4, sss: 0.04,
+  outline: 0x55565c,
+  fx: { trail: [0xe8e8e8, 0xffffff, 0xcfcfcf], burst: [0xf0f0f0, 0xffffff, 0xbdbdbd], ring: 0xdddddd },
+};
 const classic: DieLook = {
   body: '#f4f8ea', bodyEdge: '#c9dfbf', bodyRough: 0.22, bodyMetal: 0, bodyGloss: 0.8,
   trim: '#e7b33c', trimHi: '#fff0b0', trimRough: 0.26, trimMetal: 1, trimGloss: 1,
@@ -82,6 +91,7 @@ const neonM: DieLook = {
 
 export interface SkinDef { name: string; dice: [DieLook, DieLook] }
 export const DICE_SKINS: Record<string, SkinDef> = {
+  plain: { name: '普通骰子', dice: [plain, plain] },
   classic: { name: '白玉金边', dice: [classic, classic] },
   gold: { name: '宝石金', dice: [gold, gold] },
   island: { name: '海蓝糖果', dice: [island, island] },

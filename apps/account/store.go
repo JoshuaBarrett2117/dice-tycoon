@@ -55,6 +55,10 @@ type Account struct {
 	Items     map[string]int          `json:"items"`
 	LastCheck string                  `json:"lastCheckin"`
 	Cosmetics Cosmetics               `json:"cosmetics"` // v1.6 装饰库存与当前装备
+	// v1.13：白玉金边由免费默认改为商城出售。true = 已处理（新注册账号直接为 true；老账号启动迁移时赠送并置 true）。
+	DiceV113 bool `json:"diceV113,omitempty"`
+	// ClassicGift：白玉金边是迁移赠送的（不计入排行榜 assets，口径不变）
+	ClassicGift bool `json:"classicGift,omitempty"`
 	// v1.3：联机战绩与段位（只存业务服，不进引擎与回放）
 	Rating     int   `json:"rating"`     // 段位分
 	Games      int   `json:"games"`      // 累计联机局数
@@ -200,7 +204,7 @@ func (s *Store) Register(username, password string) (*Account, error) {
 	salt := make([]byte, 16)
 	_, _ = rand.Read(salt)
 	a := &Account{ID: "acc_" + randHex(8), Username: username, Salt: hex.EncodeToString(salt), Hash: hashPass(password, salt),
-		Coins: 200, Chars: newChars(), Items: map[string]int{}, Created: s.clock().Unix()}
+		Coins: 200, Chars: newChars(), Items: map[string]int{}, Created: s.clock().Unix(), DiceV113: true}
 	s.byID[a.ID] = a
 	s.byUN[strings.ToLower(username)] = a
 	if err := s.saveLocked(); err != nil {

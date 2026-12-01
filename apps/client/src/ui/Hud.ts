@@ -455,6 +455,18 @@ export class Hud {
   closeSheet() { $(this.stage, '#sheet').classList.remove('show'); }
 
   // ───────────────────────── 结算 ─────────────────────────
+  /** v1.13 结算奖励：名次奖励 + 额外金币逐项明示（联机；可能在结算面板出现后才到达，到达时追加） */
+  showRewards(r: { place: number; coins: number; bonus: { label: string; coins: number }[]; bonusCoins: number }) {
+    const panel = this.stage.querySelector('#result .panel');
+    if (!panel) return;
+    panel.querySelector('.rwd')?.remove();
+    const d = document.createElement('div');
+    d.className = 'rwd'; d.setAttribute('aria-label', '本局金币奖励');
+    d.style.cssText = 'margin:8px 0;padding:8px 12px;border-radius:12px;background:rgba(255,210,63,.14);border:1px solid rgba(255,210,63,.5);font-size:13px;line-height:1.7;text-align:left';
+    d.innerHTML = `<b>本局金币奖励 +${r.coins + r.bonusCoins}</b><div>第 ${r.place} 名奖励：+${r.coins}</div>${r.bonus.map((b) => `<div>${esc(b.label)}：+${b.coins}</div>`).join('')}${r.bonus.length ? '' : '<div style="opacity:.7">本局无额外表现奖励（联机且至少 2 名真人参与时按地产数 / 过路费收入 / 总资产发放）</div>'}`;
+    panel.querySelector('.rb')?.before(d);
+  }
+
   hideResult() { $(this.stage, '#result').classList.remove('show'); }
 
   showResult(title: string, sub: string, rows: { name: string; color: string; img: string; value: number; tag: string }[], onAgain: () => void, onExport?: () => Promise<void>, opts: { againLabel?: string; onReplay?: () => void; keepOpen?: boolean } = {}) {

@@ -84,6 +84,7 @@ func (s *Store) loadFromDB() error {
 		if a.Items == nil {
 			a.Items = map[string]int{}
 		}
+		migrateClassicDice(&a)
 		s.byID[a.ID] = &a
 		s.byUN[strings.ToLower(a.Username)] = &a
 		s.snap.acc[id] = d

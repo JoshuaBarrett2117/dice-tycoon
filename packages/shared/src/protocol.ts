@@ -50,6 +50,8 @@ export interface ServerMessages {
   /** 权威快照 + 自上一快照以来的事件 */
   sync: { state: GameState; events: GameEvent[]; deadline: number | null };
   error: { message: string };
+  /** v1.13 对局结算奖励：名次奖励 + 额外金币奖励明细（仅有有效票据的真人；机器人 / 匿名玩家不在内） */
+  settle: { seats: { seat: number; place: number; coins: number; bonus: { key: string; label: string; coins: number }[]; bonusCoins: number }[] };
   /** 回放导出结果（响应 exportReplay） */
   replay: GameRecord;
 }

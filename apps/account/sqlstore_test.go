@@ -37,7 +37,9 @@ func TestMigrateFromJSON(t *testing.T) {
 	}
 	for _, want := range f.Accounts {
 		got, ok := st.byID[want.ID]
-		if !ok || !reflect.DeepEqual(got, want) {
+		exp := *want
+		migrateClassicDice(&exp) // v1.13：老账号启动迁移时赠送白玉金边
+		if !ok || !reflect.DeepEqual(got, &exp) {
 			t.Fatalf("account %s mismatch: %+v vs %+v", want.ID, got, want)
 		}
 		if st.byUN[strings.ToLower(want.Username)] == nil {

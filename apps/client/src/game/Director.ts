@@ -690,6 +690,12 @@ export class Director {
         againLabel: kind === 'replay' ? '返回回放' : kind === 'spectate' ? '返回菜单' : undefined,
         onReplay: !watching && this.onWatchReplay ? async () => this.onWatchReplay!(await this.src.exportReplay()) : undefined,
       });
+    if (kind === 'online' && this.src.onSettle) {
+      this.src.onSettle((m) => {
+        const mine = m.seats.find((x) => x.seat === this.me);
+        if (mine) this.hud.showRewards(mine);
+      });
+    }
   }
 }
 

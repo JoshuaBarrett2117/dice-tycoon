@@ -349,7 +349,7 @@ export class Dice3D {
         castShadow: false, receiveShadow: false,
       });
       ring.rotation.x = -Math.PI / 2; ring.visible = false;
-      const d = new Mesh3D({ geometry: this.geo, material: this.materials('classic')[i], castShadow: false, receiveShadow: false });
+      const d = new Mesh3D({ geometry: this.geo, material: this.materials('plain')[i], castShadow: false, receiveShadow: false });
       this.view.root.addChild(sh, ring, d);
       this.shadows.push(sh); this.rings.push(ring); this.dice.push(d);
     }
@@ -362,7 +362,7 @@ export class Dice3D {
   }
 
   private looks(skin: string | null): [DieLook, DieLook] {
-    return (DICE_SKINS[skin || 'classic'] || DICE_SKINS.classic).dice;
+    return (DICE_SKINS[skin || 'plain'] || DICE_SKINS.plain).dice;
   }
   private materials(skin: string | null): Material3D[] {
     return this.looks(skin).map((L) => {

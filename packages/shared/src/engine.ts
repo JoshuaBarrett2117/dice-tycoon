@@ -7,7 +7,7 @@
  */
 import { BOARD_SIZE, ISLAND_INDEX, boardOf, isOwnable } from './board';
 import { CHARACTERS } from './characters';
-import { GLOBAL_EVENTS, GLOBAL_EVENT_IDS, ITEM_IDS, ITEM_PRICES, LEGACY_ITEM_IDS, V8_ITEM_IDS, RULES, ZONES, type GlobalEventDef } from './config';
+import { GLOBAL_EVENTS, GLOBAL_EVENT_IDS, ITEMS, RULES_V113, ITEM_IDS, ITEM_PRICES, LEGACY_ITEM_IDS, V8_ITEM_IDS, RULES, ZONES, type GlobalEventDef } from './config';
 import { nextFloat, nextInt, pick } from './rng';
 import type {
   Action, AuctionState, ApplyResult, CardId, GameConfig, GameEvent, GameState, ItemId, Pending, PendingOption, PlayerState, TileState, WinReason,
@@ -45,6 +45,7 @@ export function createGame(cfg: GameConfig): GameState {
     ...(cfg.itemsV8 ? { itemsV8: true } : {}),
     ...(cfg.v19 ? { v19: true } : {}),
     ...(cfg.v113 ? { v113: true } : {}),
+    ...(cfg.v113x ? { v113x: true } : {}),
     phase: 'roll', pending: null, festivalTile: null, globalEvent: null, roadblocks: [], winner: null, winReason: null,
   };
   // 开局发牌（走引擎 RNG，保证可回放）
@@ -318,6 +319,22 @@ function resolveTile(ctx: Ctx, seat: number): Resolve {
       }
       return drawCard(ctx, seat);
     }
+    case 'lucky': {
+      // v1.13 幸运格：随机获得现金档，或一张随机道具（手牌满则改发现金）；复用「机会卡」事件展示与日志
+      const r = pick(s, ['cash0', 'cash1', 'item'] as const);
+      if (r === 'item' && p.items.length < RULES.itemMax) {
+        const item = drawItem(s);
+        ctx.ev.push({ t: 'card', seat, card: 'luckyItem', text: `幸运格：获得道具「${ITEMS[item].name}」` });
+        p.items.push(item);
+        ctx.ev.push({ t: 'itemGained', seat, item });
+      } else {
+        const amount = r === 'cash1' ? RULES_V113.luckyCash[1] : r === 'cash0' ? RULES_V113.luckyCash[0] : RULES_V113.luckyItemCash;
+        ctx.ev.push({ t: 'card', seat, card: 'luckyCash', text: `幸运格：获得 ¥${amount} 万` });
+        p.cash += amount;
+        ctx.ev.push({ t: 'bonus', seat, amount });
+      }
+      return {};
+    }
     case 'tax': {
       if (p.taxFree) { p.taxFree = false; ctx.ev.push({ t: 'taxFreeUsed', seat, tile: i }); return {}; }
       const fee = Math.round(p.cash * RULES.taxRate);
@@ -405,8 +422,17 @@ const CARDS: { id: CardId; text: string }[] = [
   { id: 'doubleSalary', text: `双倍月薪：下次经过起点月薪 ×${RULES.doubleSalaryMult}` },
 ];
 
+/** v1.13 新增机会卡（仅 GameState.v113x 的对局进入牌池；旧回放不受影响） */
+const CARDS_V113: { id: CardId; text: string }[] = [
+  { id: 'lottery', text: `彩票中奖：随机获得 ¥${RULES_V113.lotteryPrizes.join(' / ')} 万` },
+  { id: 'charity', text: `慈善捐款：捐出 ¥${RULES_V113.charityFee} 万，换取一张免单券` },
+  { id: 'robinHood', text: `劫富济贫：向现金最多的对手收取 ¥${RULES_V113.robinHoodFee} 万` },
+  { id: 'tourGuide', text: '导游邀请：前进到最近的观光地并结算落地' },
+  { id: 'stock', text: `股市波动：现金随机涨跌 ${Math.round(RULES_V113.stockRate * 100)}%（上限 ¥${RULES_V113.stockCap} 万）` },
+];
+
 function drawCard(ctx: Ctx, seat: number): Resolve {
-  const s = ctx.s, p = s.seats[seat], c = pick(s, CARDS);
+  const s = ctx.s, p = s.seats[seat], c = pick(s, s.v113x ? [...CARDS, ...CARDS_V113] : CARDS);
   ctx.ev.push({ t: 'card', seat, card: c.id, text: c.text });
   switch (c.id) {
     case 'bonus': p.cash += 20; ctx.ev.push({ t: 'bonus', seat, amount: 20 }); return {};
@@ -450,6 +476,35 @@ function drawCard(ctx: Ctx, seat: number): Resolve {
       return {};
     }
     case 'doubleSalary': p.doubleSalary = true; return {};
+    case 'lottery': { const amount = pick(s, RULES_V113.lotteryPrizes); p.cash += amount; ctx.ev.push({ t: 'bonus', seat, amount }); return {}; }
+    case 'charity': {
+      if (p.cash < RULES_V113.charityFee) return {};
+      pay(ctx, seat, null, RULES_V113.charityFee, p.pos, 'fine');
+      if (!p.bankrupt) p.shield = true;
+      return {};
+    }
+    case 'robinHood': {
+      const rich = s.seats.filter((o) => o.seat !== seat && !o.bankrupt).sort((a, b) => b.cash - a.cash || a.seat - b.seat)[0];
+      const fee = rich ? Math.min(RULES_V113.robinHoodFee, rich.cash) : 0;
+      if (rich && fee > 0) { rich.cash -= fee; p.cash += fee; ctx.ev.push({ t: 'pay', from: rich.seat, to: seat, amount: fee, tile: null, reason: 'fine' }); }
+      return {};
+    }
+    case 'tourGuide': {
+      const tours = boardOf(s).tours;
+      let steps = 0;
+      for (let k = 1; k <= BOARD_SIZE; k++) if (tours.includes((p.pos + k) % BOARD_SIZE)) { steps = k; break; }
+      if (!steps) return {};
+      walk(ctx, seat, steps);
+      return p.bankrupt || boardOf(s).tiles[p.pos].kind !== 'tour' ? {} : resolveTile(ctx, seat);
+    }
+    case 'stock': {
+      const up = nextFloat(s) < 0.5;
+      const amount = Math.min(RULES_V113.stockCap, Math.round(p.cash * RULES_V113.stockRate));
+      if (amount <= 0) return {};
+      if (up) { p.cash += amount; ctx.ev.push({ t: 'bonus', seat, amount }); } else pay(ctx, seat, null, amount, p.pos, 'fine');
+      return {};
+    }
+    case 'luckyCash': case 'luckyItem': return {};
   }
 }
 
@@ -461,6 +516,7 @@ function pay(ctx: Ctx, from: number, to: number | null, amount: number, tile: nu
   const paid = Math.min(p.cash, amount);
   p.cash -= paid;
   if (to != null) s.seats[to].cash += paid;
+  if (to != null && reason === 'toll') s.seats[to].tollIn = (s.seats[to].tollIn ?? 0) + paid;
   ctx.ev.push({ t: 'pay', from, to, amount: paid, tile, reason });
   if (paid < amount) goBankrupt(ctx, from);
 }

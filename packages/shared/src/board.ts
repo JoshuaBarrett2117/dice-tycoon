@@ -1,6 +1,6 @@
 import { BOARD_CFGS, BOARD_DEFAULT, type BoardId } from './config';
 /** 棋盘定义：32 格，顺时针。0 起点 / 8 无人岛 / 16 环球节庆 / 24 环球航班 */
-export type TileKind = 'corner' | 'city' | 'tour' | 'card' | 'tax';
+export type TileKind = 'corner' | 'city' | 'tour' | 'card' | 'tax' | 'lucky';
 export type CornerId = 'start' | 'island' | 'festival' | 'airport';
 export type GroupId = 'g1' | 'g2' | 'g3' | 'g4' | 'g5' | 'g6' | 'g7' | 'g8';
 
@@ -19,10 +19,10 @@ export interface TileDef {
 export const GROUP_PRICE = BOARD_CFGS.classic.groupPrice;
 export const TOUR_PRICE = BOARD_CFGS.classic.tourPrice;
 
-export const GROUP_COLOR: Record<GroupId | 'tour' | 'card' | 'tax', string> = {
+export const GROUP_COLOR: Record<GroupId | 'tour' | 'card' | 'tax' | 'lucky', string> = {
   g1: '#ff9a2e', g2: '#ff5fa2', g3: '#34c759', g4: '#14b8c9',
   g5: '#3b82f6', g6: '#8b5cf6', g7: '#ef4444', g8: '#e5a800',
-  tour: '#0ea5e9', card: '#a855f7', tax: '#64748b',
+  tour: '#0ea5e9', card: '#a855f7', tax: '#64748b', lucky: '#f59e0b',
 };
 
 export interface BoardDef {
@@ -40,7 +40,7 @@ function build(id: BoardId): BoardDef {
   const tiles: TileDef[] = cfg.raw.map(([name, k, corner], index) => {
     const side = index % 8 === 0 ? 0 : Math.floor(index / 8) + 1;
     if (k === 'corner') return { index, name, kind: 'corner', corner: corner as CornerId, price: 0, side };
-    if (k === 'card' || k === 'tax') return { index, name, kind: k, price: 0, side };
+    if (k === 'card' || k === 'tax' || k === 'lucky') return { index, name, kind: k, price: 0, side };
     if (k === 'tour') return { index, name, kind: 'tour', price: cfg.tourPrice, side };
     return { index, name, kind: 'city', group: k as GroupId, price: cfg.groupPrice[k as GroupId], side };
   });

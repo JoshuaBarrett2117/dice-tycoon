@@ -21,10 +21,10 @@ func TestSettleAndBoard(t *testing.T) {
 	if c, _ := settle(t, s, "", "m1", nil); c != 404 {
 		t.Fatalf("no token should 404, got %d", c)
 	}
-	if c, _ := settle(t, s, "bad", "m1", []PlaceResult{{a, 1, "jin"}}); c != 404 {
+	if c, _ := settle(t, s, "bad", "m1", []PlaceResult{{AccountID: a, Place: 1, Char: "jin"}}); c != 404 {
 		t.Fatalf("bad token should 404, got %d", c)
 	}
-	rs := []PlaceResult{{a, 1, "jin"}, {b, 4, "li"}, {"acc_nobody", 2, "jin"}}
+	rs := []PlaceResult{{AccountID: a, Place: 1, Char: "jin"}, {AccountID: b, Place: 4, Char: "li"}, {AccountID: "acc_nobody", Place: 2, Char: "jin"}}
 	if c, r := settle(t, s, "tok", "m1", rs); c != 200 || len(r["settled"].([]any)) != 2 {
 		t.Fatalf("settle %d %v", c, r)
 	}
@@ -42,7 +42,7 @@ func TestSettleAndBoard(t *testing.T) {
 		t.Fatalf("not idempotent %+v", v)
 	}
 	// 第二局名次 2：+10
-	settle(t, s, "tok", "m2", []PlaceResult{{b, 2, "li"}})
+	settle(t, s, "tok", "m2", []PlaceResult{{AccountID: b, Place: 2, Char: "li"}})
 	if v, _ := s.st.View(b); v.Rating != 10 {
 		t.Fatalf("rating %d", v.Rating)
 	}
@@ -81,15 +81,15 @@ func TestSeasonRollover(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	s.st.clock = func() time.Time { return now }
 	a := reg(t, s, "alice")
-	settle(t, s, "tok", "m1", []PlaceResult{{a, 1, "jin"}})
-	settle(t, s, "tok", "m2", []PlaceResult{{a, 1, "jin"}}) // 50 分，赛季胜 2
+	settle(t, s, "tok", "m1", []PlaceResult{{AccountID: a, Place: 1, Char: "jin"}})
+	settle(t, s, "tok", "m2", []PlaceResult{{AccountID: a, Place: 1, Char: "jin"}}) // 50 分，赛季胜 2
 	cur, _ := s.st.SeasonView()
 	if cur.ID != 1 {
 		t.Fatalf("season %+v", cur)
 	}
 	now = now.Add(SeasonDays*24*time.Hour + time.Hour) // 赛季结束
 	// 进行中的对局不受影响：新赛季开始后结算照常，落在新赛季
-	settle(t, s, "tok", "m3", []PlaceResult{{a, 2, "jin"}})
+	settle(t, s, "tok", "m3", []PlaceResult{{AccountID: a, Place: 2, Char: "jin"}})
 	v, _ := s.st.View(a)
 	if v.Rating != 50*SeasonKeepPct/100+10 || v.SeasonWins != 0 || v.Wins != 2 {
 		t.Fatalf("after roll %+v", v)
@@ -113,5 +113,44 @@ func TestSeasonRollover(t *testing.T) {
 	}
 	if c, r := call(t, s, "GET", "/api/account/season", "", nil); c != 200 || r["season"] == nil {
 		t.Fatalf("season api %v", r)
+	}
+}
+
+// v1.13 额外金币奖励：仅达门槛且至少 2 名真人；并列者都得；金币入账并随结算返回明细。
+func TestSettleBonus(t *testing.T) {
+	s, _ := newSrv(t)
+	a, b := reg(t, s, "alice"), reg(t, s, "bobby")
+	rs := []PlaceResult{
+		{AccountID: a, Place: 1, Char: "jin", Props: 6, TollIn: 120, Assets: 900},
+		{AccountID: b, Place: 2, Char: "li", Props: 6, TollIn: 20, Assets: 200},
+	}
+	c, r := settle(t, s, "tok", "bonus1", rs)
+	if c != 200 {
+		t.Fatalf("settle %d %v", c, r)
+	}
+	out := r["settled"].([]any)
+	ma := out[0].(map[string]any)
+	if int(ma["bonusCoins"].(float64)) != bonusPropsCoins+bonusTollCoins+bonusAssetsCoins || len(ma["bonus"].([]any)) != 3 {
+		t.Fatalf("winner bonus %v", ma)
+	}
+	mb := out[1].(map[string]any)
+	if int(mb["bonusCoins"].(float64)) != bonusPropsCoins { // 地产并列第一，只拿这一项
+		t.Fatalf("loser bonus %v", mb)
+	}
+	if v, _ := s.st.View(a); v.Coins != 200+60+50 {
+		t.Fatalf("winner coins %d", v.Coins)
+	}
+	if v, _ := s.st.View(b); v.Coins != 200+40+15 {
+		t.Fatalf("loser coins %d", v.Coins)
+	}
+	// 单名真人 / 未达门槛 / 旧对战服不带数据：无额外奖励
+	if m := computeBonuses([]PlaceResult{{AccountID: a, Place: 1, Props: 9, TollIn: 999, Assets: 9999}}); len(m) != 0 {
+		t.Fatalf("solo human got bonus %v", m)
+	}
+	if m := computeBonuses([]PlaceResult{{AccountID: a, Place: 1}, {AccountID: b, Place: 2}}); len(m) != 0 {
+		t.Fatalf("no stats got bonus %v", m)
+	}
+	if m := computeBonuses([]PlaceResult{{AccountID: a, Place: 1, Props: 2, TollIn: 29, Assets: 299}, {AccountID: b, Place: 2}}); len(m) != 0 {
+		t.Fatalf("below threshold got bonus %v", m)
 	}
 }

@@ -245,7 +245,7 @@ export const THEME_KEY = 'dt:theme:v1';
  * 均为 32 格；角格固定 0 起点 / 8 无人岛 / 16 环球节庆 / 24 环球航班。
  * 特殊格叠加在「机会」格之上，复用 resolveTile 的 case 'card' 逻辑，不另写结算。
  */
-export type BoardId = 'classic' | 'island';
+export type BoardId = 'classic' | 'island' | 'alpine';
 export const BOARD_DEFAULT: BoardId = 'classic';
 export const BOARD_KEY = 'dt:board:v1';
 type SpecialDef = { kind: 'teleport' | 'bonus'; name: string; to?: number; amount?: number; desc: string };
@@ -285,5 +285,31 @@ export const BOARD_CFGS: Record<BoardId, BoardCfg> = {
       26: { kind: 'bonus', name: '奖金格', amount: 30, desc: '停留时领取奖金 ¥30 万' },
     },
   },
+  alpine: {
+    name: '极光雪域', desc: '雪山极光 32 格（第 3 张图，提案）：新增「幸运格」（10、26 号）替代两处机会格，停留随机获得奖金或道具；不含传送门 / 奖金格',
+    groupPrice: { g1: 11, g2: 15, g3: 20, g4: 24, g5: 28, g6: 32, g7: 37, g8: 44 }, tourPrice: 24,
+    raw: [
+      ['起点', 'corner', 'start'], ['卑尔根', 'g1'], ['特罗姆瑟', 'g1'], ['机会', 'card'], ['斯德哥尔摩', 'g1'], ['极光村', 'tour'], ['赫尔辛基', 'g2'], ['雷克雅未克', 'g2'],
+      ['无人岛', 'corner', 'island'], ['因斯布鲁克', 'g3'], ['幸运格', 'lucky'], ['采尔马特', 'g3'], ['少女峰', 'tour'], ['琉森', 'g4'], ['苏黎世', 'g4'], ['日内瓦', 'g4'],
+      ['环球节庆', 'corner', 'festival'], ['班夫', 'g5'], ['惠斯勒', 'g5'], ['机会', 'card'], ['冰川湾', 'tour'], ['札幌', 'g6'], ['长野', 'g6'], ['哈尔滨', 'g6'],
+      ['环球航班', 'corner', 'airport'], ['阿斯本', 'g7'], ['幸运格', 'lucky'], ['犹他', 'g7'], ['富良野', 'tour'], ['税务局', 'tax'], ['夏蒙尼', 'g8'], ['圣莫里茨', 'g8'],
+    ],
+    specials: {},
+  },
 };
+
+/** v1.13 新机会卡与幸运格数值（提案值） */
+export const RULES_V113 = {
+  /** 彩票中奖：随机奖金档（万） */
+  lotteryPrizes: [10, 20, 40],
+  /** 慈善捐款：付银行（万），换取一张免单券（下次过路费全免） */
+  charityFee: 10,
+  /** 劫富济贫：向现金最多的其他玩家收取（万；对方不足则取其全部现金，不致破产） */
+  robinHoodFee: 8,
+  /** 股市波动：现金 ±比例，涨跌绝对值上限（万） */
+  stockRate: 0.1, stockCap: 20,
+  /** 幸运格：随机结果——现金档（万）或一张随机道具（手牌满则改发 luckyItemCash） */
+  luckyCash: [10, 25],
+  luckyItemCash: 10,
+} as const;
 export const BOARD_IDS = Object.keys(BOARD_CFGS) as BoardId[];

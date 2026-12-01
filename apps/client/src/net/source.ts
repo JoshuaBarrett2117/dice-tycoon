@@ -3,9 +3,10 @@ import { clock } from '../core/tween';
 import {
   type BoardId,
   REPLAY_PLAYER, ROOM_NAME, ReplayPlayer, ReplayRecorder, actorOf, animBudget, applyAction, botAction, createGame, openingEvents,
-  type Action, type CharId, type GameEvent, type QuickStatus, type GameRecord, type GameState, type LobbySeat, type SeatConfig,
+  type Action, type CharId, type ServerMessages, type GameEvent, type QuickStatus, type GameRecord, type GameState, type LobbySeat, type SeatConfig,
 } from '@dt/shared';
 
+export type SettleMsg = ServerMessages['settle'];
 export interface SyncMsg { state: GameState; events: GameEvent[]; deadline: number | null }
 
 /** 对局数据来源：单机（本地引擎 + 机器人）或在线（对战服） */
@@ -21,6 +22,8 @@ export interface GameSource {
   onJump?(cb: (state: GameState) => void): void;
   /** 导演把队列里的演出播完后调用，回放据此排下一步 */
   notifyIdle?(): void;
+  /** v1.13 联机结算奖励（名次 + 额外金币明细）；对战服在业务服结算完成后推送，可能晚于终局画面 */
+  onSettle?(cb: (m: SettleMsg) => void): void;
   dispose(): void;
 }
 
@@ -35,7 +38,7 @@ export class LocalSource implements GameSource {
   private recorder: ReplayRecorder;
 
   constructor(seats: SeatConfig[], board: BoardId = 'classic') {
-    const cfg = { seed: (Math.random() * 2 ** 32) >>> 0, seats, specials: true, itemsV8: true, v19: true, v113: true, ...(board !== 'classic' ? { board } : {}) };
+    const cfg = { seed: (Math.random() * 2 ** 32) >>> 0, seats, specials: true, itemsV8: true, v19: true, v113: true, v113x: true, ...(board !== 'classic' ? { board } : {}) };
     this.state = createGame(cfg);
     this.recorder = new ReplayRecorder(cfg);
   }
@@ -84,6 +87,8 @@ export class NetSource implements GameSource {
   private lobbyCb: ((m: LobbyMsg) => void) | null = null;
   private errCb: ((m: { message: string }) => void) | null = null;
   private replayCb: ((r: GameRecord) => void) | null = null;
+  private settleCb: ((m: SettleMsg) => void) | null = null;
+  private lastSettle: SettleMsg | null = null;
   private specCb: ((m: { count: number; max: number }) => void) | null = null;
   private lastSpec: { count: number; max: number } | null = null;
 
@@ -93,8 +98,11 @@ export class NetSource implements GameSource {
     room.onMessage('sync', (m: SyncMsg) => { if (this.cb) this.cb(m); else this.backlog.push(m); });
     room.onMessage('lobby', (m: LobbyMsg) => { this.lastLobby = m; this.lobbyCb?.(m); });
     room.onMessage('replay', (m: GameRecord) => { this.replayCb?.(m); this.replayCb = null; });
+    room.onMessage('settle', (m: SettleMsg) => { this.lastSettle = m; this.settleCb?.(m); });
     room.onMessage('error', (m: { message: string }) => { console.warn('[server]', m.message); this.errCb?.(m); });
   }
+
+  onSettle(cb: (m: SettleMsg) => void) { this.settleCb = cb; if (this.lastSettle) cb(this.lastSettle); }
 
   static async connect(url: string, opts: JoinOpts, roomId?: string) {
     const client = new Client(url);

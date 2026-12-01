@@ -243,11 +243,12 @@ export class World {
     if (own) sub = txt(t.mortgaged ? '抵押中' : `${setOwner != null ? '★ ' : ''}过路费 ¥${tollOf(state, i)}万`, 9, shade(own, -0.1));
     else if (spc) { sub = txt(spc.kind === 'teleport' ? '⇄' : '¥', 32, spc.kind === 'teleport' ? 0x06b6d4 : 0xe5a800); sub.y = -ld * 0.16; }
     else if (d.kind === 'card') { sub = txt('?', 34, hexNum(col)); sub.y = -ld * 0.16; }
+    else if (d.kind === 'lucky') { sub = txt('★', 34, 0xf59e0b); sub.y = -ld * 0.16; }
     else if (d.kind === 'tax') sub = txt('税', 22, 0x64748b);
     else if (d.kind === 'tour') sub = txt(`景区 ¥${d.price}万`, 10, 0x0b6e9e);
     else sub = txt(`¥${d.price}万`, 10, TH.subText);
     sub.anchor.set(0.5);
-    if (own) sub.y = ld / 2 - band - 7; else if (d.kind !== 'card' && !spc) sub.y = -ld * 0.08;
+    if (own) sub.y = ld / 2 - band - 7; else if (d.kind !== 'card' && d.kind !== 'lucky' && !spc) sub.y = -ld * 0.08;
     inner.addChild(sub);
   }
 

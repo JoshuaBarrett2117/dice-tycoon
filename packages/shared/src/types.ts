@@ -45,6 +45,8 @@ export interface PlayerState {
   taxFree?: boolean;
   /** v0.8 冻结卡：下一个自己回合整体跳过（可选，缺省视为 false） */
   frozen?: boolean;
+  /** v1.13：本局累计收取的过路费（万，结算额外金币奖励用；可选，旧快照缺省视为 0） */
+  tollIn?: number;
 }
 
 export type ItemId = 'forceBuy' | 'dice' | 'roadblock' | 'shield' | 'doubleToll' | 'demolish' | 'freeBuild' | 'teleport' | 'swap' | 'taxFree' | 'freeze';
@@ -111,6 +113,8 @@ export interface GameState {
   v19?: boolean;
   /** v1.13：收购抵押地产自动解除抵押（买家另付赎回金给银行）、道具售出；缺省 false（旧回放兼容） */
   v113?: boolean;
+  /** v1.13：机会卡池扩充（新增 5 种）；缺省 false（旧回放兼容） */
+  v113x?: boolean;
   /** v0.8：道具抽取池含换位 / 免税 / 冻结；旧快照与旧回放无此字段，沿用 7 种旧池以保证重放一致 */
   itemsV8?: boolean;
   seed: number;
@@ -151,7 +155,9 @@ export type Action =
 
 export type CardId =
   | 'bonus' | 'fine' | 'toStart' | 'island' | 'freeUpgrade' | 'shield'
-  | 'birthday' | 'forward' | 'back' | 'itemSupply' | 'taxRefund' | 'doubleSalary';
+  | 'birthday' | 'forward' | 'back' | 'itemSupply' | 'taxRefund' | 'doubleSalary'
+  /** v1.13 新机会卡 + 幸运格结果 */
+  | 'lottery' | 'charity' | 'robinHood' | 'tourGuide' | 'stock' | 'luckyCash' | 'luckyItem';
 
 /** 引擎输出的事件流：客户端按顺序播放动画，服务端原样广播 */
 export type GameEvent =
@@ -207,4 +213,4 @@ export type ApplyResult = ApplyOk | ApplyErr;
 /** accountId：预留给后续业务服的账号标识，引擎与对战服只透传、不校验 */
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
 export interface SeatConfig { id: string; name: string; charId: CharId; isBot?: boolean; accountId?: string; difficulty?: BotDifficulty }
-export interface GameConfig { seed: number; seats: SeatConfig[]; maxRounds?: number; /** v0.7 特殊格；缺省 false（旧回放兼容） */ specials?: boolean; /** v0.8 新道具池；缺省 false（旧回放兼容） */ itemsV8?: boolean; /** v1.9 收购扩展 / 商店 / 强制收购卡；缺省 false（旧回放兼容） */ v19?: boolean; /** v1.13 抵押收购自动解除；缺省 false */ v113?: boolean; /** v1.1 棋盘 id；缺省 = 经典 */ board?: BoardId }
+export interface GameConfig { seed: number; seats: SeatConfig[]; maxRounds?: number; /** v0.7 特殊格；缺省 false（旧回放兼容） */ specials?: boolean; /** v0.8 新道具池；缺省 false（旧回放兼容） */ itemsV8?: boolean; /** v1.9 收购扩展 / 商店 / 强制收购卡；缺省 false（旧回放兼容） */ v19?: boolean; /** v1.13 抵押收购自动解除；缺省 false */ v113?: boolean; /** v1.13 新机会卡；缺省 false */ v113x?: boolean; /** v1.1 棋盘 id；缺省 = 经典 */ board?: BoardId }

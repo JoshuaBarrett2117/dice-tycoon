@@ -18,8 +18,8 @@ func TestCosmeticsShopBuyEquip(t *testing.T) {
 	for _, x := range cats {
 		n += len(x.(map[string]any)["items"].([]any))
 	}
-	if n != 10 {
-		t.Fatalf("want 10 items got %d", n)
+	if n != 11 { // v1.13：含商城出售的白玉金边
+		t.Fatalf("want 11 items got %d", n)
 	}
 	// 买骰子皮肤 120：200→80
 	c, r = call(t, s, "POST", "/api/account/shop/buy", tok, map[string]any{"item": "dice_neon"})
@@ -171,3 +171,38 @@ func TestCosmeticSkinNamesMatchChars(t *testing.T) {
 	}
 }
 
+// v1.13：默认骰子改为普通骰子；白玉金边改收费，老账号迁移赠送并保持装备，新账号需购买；赠送不计 assets。
+func TestPlainDiceDefaultAndMigration(t *testing.T) {
+	if DiceDefault != "dice_plain" {
+		t.Fatalf("default dice %s", DiceDefault)
+	}
+	c, ok := cosmeticByID(DiceClassic)
+	if !ok || c.Kind != KindDice || c.Price != 80 {
+		t.Fatalf("classic should be paid skin: %+v", c)
+	}
+	old := &Account{Cosmetics: Cosmetics{Owned: []string{}, Equipped: map[string]string{}}}
+	migrateClassicDice(old)
+	if !old.Cosmetics.has(DiceClassic) || old.Cosmetics.Equipped["dice"] != DiceClassic || !old.ClassicGift {
+		t.Fatalf("old account not migrated %+v", old)
+	}
+	if cosmeticAssets(old) != 0 {
+		t.Fatalf("gifted classic must not count to assets: %d", cosmeticAssets(old))
+	}
+	migrateClassicDice(old) // 幂等
+	if len(old.Cosmetics.Owned) != 1 {
+		t.Fatalf("not idempotent %+v", old.Cosmetics)
+	}
+	// 已装备其他皮肤的老账号保留其装备
+	neon := &Account{Cosmetics: Cosmetics{Owned: []string{"dice_neon"}, Equipped: map[string]string{"dice": "dice_neon"}}}
+	migrateClassicDice(neon)
+	if neon.Cosmetics.Equipped["dice"] != "dice_neon" || !neon.Cosmetics.has(DiceClassic) {
+		t.Fatalf("neon %+v", neon.Cosmetics)
+	}
+	// 新注册账号：不拥有白玉金边，装备普通骰子即卸下皮肤
+	s, _ := newSrv(t)
+	id := reg(t, s, "newbie")
+	v, _ := s.st.View(id)
+	if v.Cosmetics.has(DiceClassic) || v.Cosmetics.Equipped["dice"] != "" || !v.DiceV113 {
+		t.Fatalf("new account %+v", v.Cosmetics)
+	}
+}
