@@ -14,6 +14,8 @@ export interface PlayerState {
   difficulty?: BotDifficulty;
   /** 透传的账号标识（引擎不校验、不参与规则） */
   accountId?: string;
+  /** v1.14 该玩家掷骰所用皮肤（dice_xxx，仅外观，不参与规则）；缺省 = 普通骰子 */
+  dice?: string;
   cash: number;
   pos: number;
   /** >0 表示在无人岛上，剩余停留回合 */
@@ -212,5 +214,5 @@ export type ApplyResult = ApplyOk | ApplyErr;
 
 /** accountId：预留给后续业务服的账号标识，引擎与对战服只透传、不校验 */
 export type BotDifficulty = 'easy' | 'normal' | 'hard';
-export interface SeatConfig { id: string; name: string; charId: CharId; isBot?: boolean; accountId?: string; difficulty?: BotDifficulty }
+export interface SeatConfig { id: string; name: string; charId: CharId; isBot?: boolean; accountId?: string; difficulty?: BotDifficulty; /** v1.14 骰子皮肤（dice_xxx）；缺省/机器人 = 普通骰子 */ dice?: string }
 export interface GameConfig { seed: number; seats: SeatConfig[]; maxRounds?: number; /** v0.7 特殊格；缺省 false（旧回放兼容） */ specials?: boolean; /** v0.8 新道具池；缺省 false（旧回放兼容） */ itemsV8?: boolean; /** v1.9 收购扩展 / 商店 / 强制收购卡；缺省 false（旧回放兼容） */ v19?: boolean; /** v1.13 抵押收购自动解除；缺省 false */ v113?: boolean; /** v1.13 新机会卡；缺省 false */ v113x?: boolean; /** v1.1 棋盘 id；缺省 = 经典 */ board?: BoardId }

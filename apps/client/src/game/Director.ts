@@ -8,6 +8,7 @@ import {
   GLOBAL_EVENTS,
   type Action, type GameEvent, type GameRecord, type GameState, type ItemId, type Pending, type WinReason,
   sellPrice,
+  seatDiceSkin,
 } from '@dt/shared';
 import { loadTheme } from '../core/store';
 import { AU } from '../audio/audio';
@@ -241,7 +242,7 @@ export class Director {
           H.chipText(e.seat, `瞄准 ${z.lo}–${z.hi} · 控骰 ${Math.round(controlOf(vm.seats[e.seat]) * 100)}%`);
           await sleep(350);
         }
-        await H.rollDice(e.dice[0], e.dice[1]);
+        await H.rollDice(e.dice[0], e.dice[1], seatDiceSkin(vm.seats[e.seat]));
         AU.play(e.hit ? 'hit' : 'miss');
         H.toast(e.hit ? `命中 ${z.lo}–${z.hi} 区间！` : `偏离区间 · 掷出 ${e.dice[0] + e.dice[1]}`, e.hit ? GRAD.green : GRAD.gray);
         H.chipText(e.seat, `前进 ${e.dice[0] + e.dice[1]} 步`);

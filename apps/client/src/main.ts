@@ -1,5 +1,7 @@
 import './style.css';
 import { BOARD_CFGS, BOARD_IDS, type BoardId, CHARACTERS, CHAR_IDS, charStats, FREE_CHAR_IDS, PAID_CHAR_IDS, THEMES, THEME_IDS, achievementView, applyDigest, computeStats, dailyView, digestRecord, entryFromRecord, type BotDifficulty, type ThemeId, type CharId, type GameRecord, type RoomBrief, type SeatConfig } from '@dt/shared';
+import { getEquipped } from './cosmetics';
+const equippedDice = (): { dice?: string } => (getEquipped().dice ? { dice: getEquipped().dice } : {});
 import { deleteHistory, loadHistory, loadQuests, saveQuests, loadProfile, loadReplay, loadTheme, loadBoard, saveBoard, pushHistory, saveProfile, saveTheme } from './core/store';
 import * as A from './account';
 import { AU } from './audio/audio';
@@ -420,7 +422,7 @@ function startSolo() {
   closeOverlay();
   const others = FREE_CHAR_IDS.filter((c) => c !== prefs.charId);
   const seats: SeatConfig[] = [
-    { id: 'me', name: prefs.name, charId: prefs.charId, accountId },
+    { id: 'me', name: prefs.name, charId: prefs.charId, accountId, ...(getEquipped().dice ? { dice: getEquipped().dice } : {}) },
     { id: 'bot1', name: '阿柚', charId: others[0], isBot: true, difficulty: prefs.difficulty },
     { id: 'bot2', name: '老周', charId: others[1], isBot: true, difficulty: prefs.difficulty },
     { id: 'bot3', name: '阿星', charId: others[2], isBot: true, difficulty: prefs.difficulty },
@@ -442,7 +444,7 @@ async function startOnline(roomId?: string) {
   o.querySelector<HTMLButtonElement>('#back')!.onclick = () => { aborted = true; showMenu(); };
   let net: NetSource;
   try {
-    net = await NetSource.connect(prefs.server, { name: prefs.name, charId: prefs.charId, ...(await authOpts()), ...(roomId ? {} : { board: loadBoard() }) }, roomId);
+    net = await NetSource.connect(prefs.server, { name: prefs.name, charId: prefs.charId, ...equippedDice(), ...(await authOpts()), ...(roomId ? {} : { board: loadBoard() }) }, roomId);
   } catch (err) {
     if (!aborted) showMenu(`连接失败：${(err as Error).message || err}（请确认对战服已启动）`);
     return;
@@ -490,7 +492,7 @@ async function startQuick() {
   o.querySelector<HTMLButtonElement>('#cancel')!.onclick = () => { aborted = true; showMenu(); };
   let net: NetSource;
   try {
-    net = await NetSource.connectQuick(prefs.server, { name: prefs.name, charId: prefs.charId, ...(await authOpts()) });
+    net = await NetSource.connectQuick(prefs.server, { name: prefs.name, charId: prefs.charId, ...equippedDice(), ...(await authOpts()) });
   } catch (err) {
     if (!aborted) showMenu(`匹配失败：${(err as Error).message || err}（请确认对战服已启动）`);
     return;

@@ -29,10 +29,15 @@ function drawItem(s: GameState): ItemId {
 }
 
 // ───────────────────────── 创建 ─────────────────────────
+/** v1.14 骰子皮肤字段合法性（dice_ + 小写字母）；非法一律视为普通骰子 */
+export const validDice = (d: unknown): d is string => typeof d === 'string' && /^dice_[a-z]+$/.test(d) && d !== 'dice_plain';
+/** v1.14 某座位掷骰皮肤后缀（null = 普通骰子）；机器人恒为 null */
+export const seatDiceSkin = (p: { isBot?: boolean; dice?: string } | undefined | null): string | null => (p && !p.isBot && validDice(p.dice) ? p.dice.slice(5) : null);
+
 export function createGame(cfg: GameConfig): GameState {
   if (cfg.seats.length < 2 || cfg.seats.length > 4) throw new Error('需要 2–4 名玩家');
   const seats: PlayerState[] = cfg.seats.map((c, seat) => ({
-    seat, id: c.id, name: c.name, charId: c.charId, isBot: !!c.isBot, ...(c.difficulty ? { difficulty: c.difficulty } : {}), ...(c.accountId !== undefined ? { accountId: c.accountId } : {}),
+    seat, id: c.id, name: c.name, charId: c.charId, isBot: !!c.isBot, ...(c.difficulty ? { difficulty: c.difficulty } : {}), ...(c.accountId !== undefined ? { accountId: c.accountId } : {}), ...(!c.isBot && validDice(c.dice) ? { dice: c.dice } : {}),
     cash: RULES.startCash, pos: 0, islandTurns: 0, doubles: 0, bankrupt: false, flyNext: false, shield: false,
     items: [], skillCd: 0, doubleToll: false, wangToll: false, liDiscount: false, xingPerfect: false, forcedSum: null, doubleSalary: false,
   }));

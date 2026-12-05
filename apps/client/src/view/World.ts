@@ -9,7 +9,6 @@ import { BOARD_SIZE, boardOf, GROUP_COLOR, THEMES, THEME_DEFAULT, type ThemeId, 
 import { A, B, BASEH, CW, GEO, OX, OY, P, S, TH, W, ZT, buildingAnchor, tileCorners, tokenAnchor } from './iso';
 import { ease, hexNum, shade, tween } from '../core/tween';
 import { Token } from './Token';
-import { diceSkin } from '../cosmetics';
 
 /** 3D 骰子模块（@pixi/3d）按需加载：独立分包，必须在 app.init 之前加载完以注册 3D 后端；失败 / 超时则整局用 2D 骰子 */
 type Dice3DMod = typeof import('./Dice3D');
@@ -100,7 +99,7 @@ export class World {
       if (import.meta.env.DEV) (window as unknown as Record<string, unknown>).__dtDice3D = D3.Dice3D;
       try {
         const d = D3.Dice3D.create(this.app);
-        if (d && d.warm(diceSkin())) this.dice3d = d;
+        if (d && d.warm(null)) this.dice3d = d;
         else d?.destroy();
       } catch (e) { console.warn('[dice3d] init failed', e); }
     }

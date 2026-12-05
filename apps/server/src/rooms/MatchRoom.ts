@@ -1,7 +1,7 @@
 import { Room, type Client } from '@colyseus/core';
 import {
   BOARD_DEFAULT, BOARD_IDS, CHARACTERS, CHAR_IDS, FREE_CHAR_IDS, SPECTATE, TURN_TIMEOUT_MS,
-  ActionGuard, BOT_DEFAULT_DIFFICULTY, MatchQueue, buildMatchSummary, checkReplayConsistency, classifyReject, ReplayRecorder, actorOf, animBudget, applyAction, botAction, createGame, openingEvents,
+  ActionGuard, BOT_DEFAULT_DIFFICULTY, MatchQueue, buildMatchSummary, checkReplayConsistency, classifyReject, ReplayRecorder, validDice, actorOf, animBudget, applyAction, botAction, createGame, openingEvents,
   type Action, type BoardId, type CharId, type GameEvent, type GameState, type JoinOptions, type LobbySeat, type RoomBrief,
 } from '@dt/shared';
 import { checkTicket } from '../ticket';
@@ -88,7 +88,7 @@ export class MatchRoom extends Room {
     const claimed = verified.accountId ?? (typeof options.accountId === 'string' ? options.accountId : '');
     if (claimed) this.accounts.set(client.sessionId, claimed.slice(0, 64)); // 有票据时以票据里的 accountId 为准
     if (verified.accountId) this.verified.set(client.sessionId, verified.accountId);
-    this.seats.push({ sessionId: client.sessionId, name, charId, isBot: false, ready: true, connected: true });
+    this.seats.push({ sessionId: client.sessionId, name, charId, isBot: false, ready: true, connected: true, ...(validDice(options.dice) ? { dice: options.dice } : {}) });
     if (!this.host) this.host = client.sessionId;
     if (this.queue) this.queue.join(client.sessionId, Date.now());
     this.broadcastLobby();
@@ -186,6 +186,7 @@ export class MatchRoom extends Room {
       seats: this.seats.map((s, i) => ({
         id: s.sessionId ?? `bot-${i}`, name: s.name, charId: s.charId, isBot: s.isBot,
         ...(s.isBot ? { difficulty: BOT_DEFAULT_DIFFICULTY } : {}),
+        ...(s.dice ? { dice: s.dice } : {}),
         ...(s.sessionId && this.accounts.has(s.sessionId) ? { accountId: this.accounts.get(s.sessionId) } : {}),
       })),
     };

@@ -2,7 +2,6 @@
 import { icon } from './icons';
 import { GLOBAL_EVENTS, LOG_CATS, ZONES, zoneOfPower, type GlobalEventId, type LogCat, type LogEntry, type Pending } from '@dt/shared';
 import { AU } from '../audio/audio';
-import { diceSkin } from '../cosmetics';
 import { sleep } from '../core/tween';
 
 export interface HudPlayer { name: string; charName: string; color: string; img: string; isMe: boolean }
@@ -386,15 +385,15 @@ export class Hud {
   /** v1.10 3D 骰子（由世界层提供；null 用下面的 2D 骰子） */
   dice3d: { roll(a: number, b: number, skin: string | null, onLand?: () => void): Promise<void> } | null = null;
 
-  async rollDice(a: number, b: number) {
+  async rollDice(a: number, b: number, skin: string | null = null) {
     this.hideRoll();
     AU.play('dice');
     if (this.dice3d) {
-      try { await this.dice3d.roll(a, b, diceSkin(), () => AU.play('diceLand')); return; }
+      try { await this.dice3d.roll(a, b, skin, () => AU.play('diceLand')); return; }
       catch (e) { console.warn('[dice3d] roll failed, falling back to 2D', e); this.dice3d = null; }
     }
     const d = $(this.stage, '#dice'), d1 = $(this.stage, '#d1'), d2 = $(this.stage, '#d2');
-    d.className = diceSkin() ? `dk-${diceSkin()}` : '';
+    d.className = skin ? `dk-${skin}` : '';
     d.style.display = 'block';
     const an = (el: HTMLElement, s: number) => el.animate([
       { transform: `translate(${s * 40}px,120px) scale(.4) rotate(0)`, opacity: 0 },
