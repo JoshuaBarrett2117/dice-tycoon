@@ -34,6 +34,15 @@ export const validDice = (d: unknown): d is string => typeof d === 'string' && /
 /** v1.14 某座位掷骰皮肤后缀（null = 普通骰子）；机器人恒为 null */
 export const seatDiceSkin = (p: { isBot?: boolean; dice?: string } | undefined | null): string | null => (p && !p.isBot && validDice(p.dice) ? p.dice.slice(5) : null);
 
+/** v1.14 持续标识视图：棋盘路障格 + 每个座位应显示的状态徽章（冻结 / 护盾 / 双倍收租[含铁算盘金算盘] / 免税）；客户端直接按它绘制，效果结束字段清除即消失 */
+export interface MarkView { roadblocks: number[]; seats: { frozen: boolean; shield: boolean; doubleToll: boolean; taxFree: boolean }[] }
+export function marksOf(s: Pick<GameState, 'roadblocks' | 'seats'>): MarkView {
+  return {
+    roadblocks: s.roadblocks.map((r) => r.tile).sort((a, b) => a - b),
+    seats: s.seats.map((p) => ({ frozen: !!p.frozen && !p.bankrupt, shield: !!p.shield && !p.bankrupt, doubleToll: !!(p.doubleToll || p.wangToll) && !p.bankrupt, taxFree: !!p.taxFree && !p.bankrupt })),
+  };
+}
+
 export function createGame(cfg: GameConfig): GameState {
   if (cfg.seats.length < 2 || cfg.seats.length > 4) throw new Error('需要 2–4 名玩家');
   const seats: PlayerState[] = cfg.seats.map((c, seat) => ({

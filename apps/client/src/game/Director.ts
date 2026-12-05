@@ -117,6 +117,7 @@ export class Director {
     this.hud.resetLog(s.seats.map((p) => p.name));
     this.layout(false);
     s.seats.forEach((_, i) => this.hud.setProps(i, this.propsOf(s, i)));
+    this.world.setMarks(s);
   }
 
   private reconcile(s: GameState) {
@@ -131,6 +132,7 @@ export class Director {
       if (o.owner !== t.owner || o.lv !== t.lv) this.world.setBuilding(i, s, false);
     });
     this.vm = structuredClone(s);
+    this.world.setMarks(s);
     this.redrawTiles();
     this.layout(true);
     this.hud.setRound(s.round, s.maxRounds);
@@ -279,16 +281,19 @@ export class Director {
         break;
       case 'pay': await this.playPay(e.from, e.to, e.amount, e.tile, e.reason); break;
       case 'taxFreeUsed':
+        vm.seats[e.seat].taxFree = false; W.setMarks(vm);
         AU.play('card');
         H.toast('免税卡生效：本次税费全免', GRAD.purple);
         await sleep(800);
         break;
       case 'frozen':
+        vm.seats[e.seat].frozen = true; W.setMarks(vm);
         AU.play('card');
         H.toast(`${vm.seats[e.seat].name} 被 ${vm.seats[e.by].name} 冻结，下回合无法掷骰`, GRAD.blue);
         await sleep(800);
         break;
       case 'frozenSkip':
+        vm.seats[e.seat].frozen = false; W.setMarks(vm);
         AU.play('card');
         H.toast(`${vm.seats[e.seat].name} 被冻结，本回合跳过`, GRAD.blue);
         await sleep(1000);
@@ -299,6 +304,7 @@ export class Director {
         await sleep(800);
         break;
       case 'shieldUsed':
+        vm.seats[e.seat].shield = false; W.setMarks(vm);
         AU.play('card');
         H.toast('免单券生效：本次过路费全免', GRAD.purple);
         await sleep(800);
@@ -404,6 +410,10 @@ export class Director {
         await sleep(500);
         break;
       case 'itemUsed':
+        if (e.item === 'shield') vm.seats[e.seat].shield = true;
+        else if (e.item === 'doubleToll') vm.seats[e.seat].doubleToll = true;
+        else if (e.item === 'taxFree') vm.seats[e.seat].taxFree = true;
+        W.setMarks(vm);
         AU.play('card');
         H.toast(`${vm.seats[e.seat].name} 使用了 ${ITEMS[e.item].name}`, GRAD.purple);
         await sleep(800);
@@ -414,10 +424,12 @@ export class Director {
         await sleep(900);
         break;
       case 'roadblockPlaced':
+        if (!vm.roadblocks.some((r) => r.tile === e.tile)) vm.roadblocks.push({ tile: e.tile, owner: e.seat }); W.setMarks(vm);
         H.toast(`${this.bd[e.tile].name} 放置了路障`, GRAD.purple);
         await sleep(700);
         break;
       case 'roadblockHit':
+        vm.roadblocks = vm.roadblocks.filter((r) => r.tile !== e.tile); W.setMarks(vm);
         H.toast(`${vm.seats[e.seat].name} 被路障拦停在 ${this.bd[e.tile].name}`, GRAD.purple);
         await sleep(900);
         break;

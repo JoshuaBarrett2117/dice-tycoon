@@ -29,7 +29,8 @@ export class Token extends Container {
     this.stepsText = new Text({ text: '', style: { fontSize: 19, fontWeight: '900', fill: hexNum(color) }, resolution: 2 });
     this.stepsText.anchor.set(0.5);
     this.steps.addChild(disc, this.stepsText); this.steps.y = -BODY_H - 22; this.steps.visible = false;
-    this.hopC.addChild(this.body, this.arrow, this.steps);
+    this.badgeC.y = -BODY_H - 6; this.badgeC.x = 0;
+    this.hopC.addChild(this.body, this.iceG, this.badgeC, this.arrow, this.steps);
     this.addChild(sh, this.ring, this.hopC);
     requestAnimationFrame(this.tick);
   }
@@ -48,8 +49,42 @@ export class Token extends Container {
     requestAnimationFrame(this.tick);
   };
 
+  private badgeC = new Container();
+  private iceG = new Graphics();
+  private badgeKey = '';
+  /** v1.14 持续状态标识：冻结（冰罩 + 蓝色着色）、护盾 / 双倍收租 / 免税（头顶徽章），效果结束即清除 */
+  setBadges(b: { frozen?: boolean; shield?: boolean; doubleToll?: boolean; taxFree?: boolean }) {
+    const key = [b.frozen, b.shield, b.doubleToll, b.taxFree].map((x) => (x ? 1 : 0)).join('');
+    if (key === this.badgeKey) return;
+    this.badgeKey = key;
+    this.badgeC.removeChildren().forEach((c) => c.destroy());
+    const list: [string, number][] = [];
+    if (b.shield) list.push(['🛡', 0x3b82f6]);
+    if (b.doubleToll) list.push(['×2', 0xf59e0b]);
+    if (b.taxFree) list.push(['免', 0x8b5cf6]);
+    list.forEach(([t, c], i) => {
+      const x = (i - (list.length - 1) / 2) * 25;
+      const d = new Graphics().circle(x, 0, 11.5).fill(0xffffff).stroke({ width: 2.5, color: c });
+      const tx = new Text({ text: t, style: { fontSize: t.length > 1 || t === '免' ? 12 : 13, fontWeight: '900', fill: c }, resolution: 2 });
+      tx.anchor.set(0.5); tx.position.set(x, 0);
+      this.badgeC.addChild(d, tx);
+    });
+    this.iceG.clear();
+    if (b.frozen) {
+      this.iceG.ellipse(0, -BODY_H * 0.45, 30, BODY_H * 0.55).fill({ color: 0x9fdcff, alpha: 0.38 }).stroke({ width: 3, color: 0xe6f6ff });
+      this.iceG.poly([-12, -BODY_H * 0.95, -4, -BODY_H * 1.12, 4, -BODY_H * 0.95]).fill({ color: 0xcdeeff, alpha: 0.9 });
+      this.iceG.poly([6, -BODY_H * 0.9, 13, -BODY_H * 1.04, 19, -BODY_H * 0.88]).fill({ color: 0xcdeeff, alpha: 0.9 });
+    }
+    this.iceG.visible = !!b.frozen;
+    this.frozen = !!b.frozen;
+    this.body.tint = b.frozen ? 0xa9d8ff : 0xffffff;
+  }
+  private frozen = false;
+  /** 当前正显示的标识（供单测 / 验收读取） */
+  get badges() { return this.badgeKey; }
+
   setActive(on: boolean) { this.active = on; this.arrow.visible = on; this.ring.alpha = 1; }
-  setSad(on: boolean) { this.body.tint = on ? 0xb8b8c8 : 0xffffff; }
+  setSad(on: boolean) { this.body.tint = on ? 0xb8b8c8 : this.frozen ? 0xa9d8ff : 0xffffff; }
 
   moveTo(x: number, y: number, dur = 0) {
     const fx = this.x, fy = this.y;

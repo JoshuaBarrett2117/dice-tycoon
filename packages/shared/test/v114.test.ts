@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ReplayPlayer, ReplayRecorder, applyAction, createGame, seatDiceSkin, validDice, type SeatConfig } from '../src';
+import { ReplayPlayer, ReplayRecorder, actorOf, botAction, applyAction, createGame, seatDiceSkin, validDice, type SeatConfig } from '../src';
 
 const SEATS: SeatConfig[] = [
   { id: 'a', name: '我', charId: 'jin', dice: 'dice_gold' }, { id: 'b', name: '机', charId: 'li', isBot: true, dice: 'dice_gold' },
@@ -24,5 +24,44 @@ describe('v1.14 骰子皮肤按座位', () => {
     const og = createGame(old);
     expect(og.seats.every((p) => seatDiceSkin(p) === null)).toBe(true);
     void ReplayPlayer; void applyAction;
+  });
+});
+
+import { marksOf, type GameState } from '../src';
+const ok2 = (s: GameState, seat: number, a: Parameters<typeof applyAction>[2]) => { const r = applyAction(s, seat, a); if (!r.ok) throw new Error(r.error); return r; };
+const four = (): GameState => createGame({ seed: 3, itemsV8: true, seats: [
+  { id: 'a', name: 'A', charId: 'jin' }, { id: 'b', name: 'B', charId: 'li' }, { id: 'c', name: 'C', charId: 'wang' }, { id: 'd', name: 'D', charId: 'xing' }] });
+
+describe('v1.14 持续标识视图 marksOf', () => {
+  it('初始无任何标识', () => {
+    const m = marksOf(four());
+    expect(m.roadblocks).toEqual([]);
+    expect(m.seats.every((x) => !x.frozen && !x.shield && !x.doubleToll && !x.taxFree)).toBe(true);
+  });
+  it('路障：放置后出现、被触发后清除', () => {
+    const s = four(); s.seats[0].items = ['roadblock'];
+    const r = ok2(s, 0, { type: 'useItem', item: 'roadblock', target: 3 });
+    expect(marksOf(r.state).roadblocks).toEqual([3]);
+    const t = structuredClone(r.state); t.turn = 1; t.seats[1].pos = 0; t.seats[1].forcedSum = 8;
+    expect(marksOf(ok2(t, 1, { type: 'roll', zone: 2 }).state).roadblocks).toEqual([]);
+  });
+  it('冻结：被冻结者出现冰冻标识，其下回合跳过后清除', () => {
+    const s = four(); s.seats[0].items = ['freeze'];
+    const r = ok2(s, 0, { type: 'useItem', item: 'freeze', target: 1 });
+    expect(marksOf(r.state).seats.map((x) => x.frozen)).toEqual([false, true, false, false]);
+    let cur = r.state; let guard = 0;
+    while (marksOf(cur).seats[1].frozen && guard++ < 60) { cur = ok2(cur, actorOf(cur), botAction(cur, actorOf(cur))).state; }
+    expect(marksOf(cur).seats[1].frozen).toBe(false);
+  });
+  it('护盾 / 双倍收租 / 免税：使用后出现，状态清除后消失；破产者不显示', () => {
+    const s = four(); s.seats[0].items = ['shield', 'doubleToll', 'taxFree'];
+    let r = ok2(s, 0, { type: 'useItem', item: 'shield' });
+    r = ok2(r.state, 0, { type: 'useItem', item: 'doubleToll' });
+    r = ok2(r.state, 0, { type: 'useItem', item: 'taxFree' });
+    expect(marksOf(r.state).seats[0]).toEqual({ frozen: false, shield: true, doubleToll: true, taxFree: true });
+    const c = structuredClone(r.state); c.seats[0].shield = false; c.seats[0].taxFree = false; c.seats[0].doubleToll = false;
+    expect(marksOf(c).seats[0]).toEqual({ frozen: false, shield: false, doubleToll: false, taxFree: false });
+    const b = structuredClone(r.state); b.seats[0].bankrupt = true;
+    expect(marksOf(b).seats[0].shield).toBe(false);
   });
 });

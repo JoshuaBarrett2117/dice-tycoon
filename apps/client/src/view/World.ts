@@ -5,7 +5,7 @@
 import {
   Application, Assets, BlurFilter, Container, Graphics, Matrix, Sprite, Text, type Texture,
 } from 'pixi.js';
-import { BOARD_SIZE, boardOf, GROUP_COLOR, THEMES, THEME_DEFAULT, type ThemeId, type GameState, groupSetOwner, tollOf } from '@dt/shared';
+import { BOARD_SIZE, boardOf, GROUP_COLOR, THEMES, THEME_DEFAULT, type ThemeId, type GameState, groupSetOwner, marksOf, tollOf } from '@dt/shared';
 import { A, B, BASEH, CW, GEO, OX, OY, P, S, TH, W, ZT, buildingAnchor, tileCorners, tokenAnchor } from './iso';
 import { ease, hexNum, shade, tween } from '../core/tween';
 import { Token } from './Token';
@@ -300,6 +300,29 @@ export class World {
     });
     this.tokens.forEach((t, k) => (t.visible = alive[k]));
   }
+
+  // ───────────────────────── 持续标识（v1.14） ─────────────────────────
+  private blocks = new Map<number, Graphics>();
+  /** 按状态重绘全部持续标识：路障画在格子上，冻结 / 护盾 / 双倍收租 / 免税画在棋子上；效果结束（状态清除）即消失 */
+  setMarks(state: Pick<GameState, 'roadblocks' | 'seats'>) {
+    const mv = marksOf(state);
+    const want = new Set(mv.roadblocks);
+    this.blocks.forEach((g, t) => { if (!want.has(t)) { g.destroy(); this.blocks.delete(t); } });
+    want.forEach((t) => {
+      if (this.blocks.has(t)) return;
+      const [x, y] = tokenAnchor(t);
+      const g = new Graphics();
+      g.rect(-17, -20, 4, 22).fill(0x7a5230).rect(13, -20, 4, 22).fill(0x7a5230);
+      for (let k = 0; k < 6; k++) g.poly([-19 + k * 6.4, -26, -12.6 + k * 6.4, -26, -16 + k * 6.4, -14, -22.4 + k * 6.4, -14]).fill(k % 2 ? 0xffffff : 0xe11d48);
+      g.roundRect(-20, -27, 40, 14, 3).stroke({ width: 2.5, color: 0x5b2a0c });
+      g.ellipse(0, 3, 24, 7).fill({ color: 0x141e32, alpha: 0.28 });
+      g.position.set(x, y + 14); g.zIndex = (y + 14) * 10 + 6;
+      this.objs.addChild(g); this.blocks.set(t, g);
+    });
+    mv.seats.forEach((b, i) => this.tokens[i]?.setBadges(b));
+  }
+  /** 当前棋盘上显示路障的格子（验收 / 单测用） */
+  get blockTiles() { return [...this.blocks.keys()].sort((a, b) => a - b); }
 
   // ───────────────────────── 地面特效 ─────────────────────────
   flashTile(i: number, color: string, alpha = 0.35): Graphics {
