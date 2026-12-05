@@ -54,3 +54,30 @@ export function charStats(id: CharId): CharStatRow[] {
     { key: 'salaryBonus', label: '月薪加成', value: c.salaryBonus ? `+${pct(c.salaryBonus)}` : '无' },
   ];
 }
+
+// ───────────────────────── v1.14 养成成长值（展示口径） ─────────────────────────
+/** 每升 1 级，角色主属性（基础值 > 0 的项）的成长量；基础为 0 的项不成长。控骰 / 月薪每级 +0.5%，折扣 / 加成类每级 +0.2%。 */
+export const LEVEL_GROWTH: Record<string, number> = { control: 0.005, buildDiscount: 0.002, takeoverDiscount: 0.002, tollBonus: 0.002, tollCut: 0.002, salaryBonus: 0.005 };
+export interface CharStatRowAt extends CharStatRow { raw: number }
+const pctF = (n: number) => `${Math.round(n * 1000) / 10}%`;
+const RAW: Record<string, (c: CharacterDef) => number> = {
+  control: (c) => c.control, buildDiscount: (c) => c.buildDiscount, takeoverDiscount: (c) => c.takeoverDiscount,
+  tollBonus: (c) => c.tollBonus, tollCut: (c) => c.tollCut, salaryBonus: (c) => c.salaryBonus,
+};
+/** 某等级下的能力值（含成长）；Lv.1 与 charStats 一致 */
+export function charStatsAt(id: CharId, level: number): CharStatRowAt[] {
+  const c = CHARACTERS[id];
+  const lv = Math.max(1, Math.floor(level || 1));
+  return charStats(id).map((r) => {
+    const base = RAW[r.key](c);
+    const raw = base > 0 ? base + LEVEL_GROWTH[r.key] * (lv - 1) : 0;
+    const sign = r.key === 'buildDiscount' || r.key === 'takeoverDiscount' || r.key === 'tollCut' ? '-' : r.key === 'tollBonus' || r.key === 'salaryBonus' ? '+' : '';
+    return { key: r.key, label: r.label, raw, value: base > 0 ? `${sign}${pctF(raw)}` : r.value };
+  });
+}
+export interface StatChange { key: string; label: string; before: string; after: string; delta: string }
+/** 升级前后对照：只列出变化的项，delta 为百分点增量（如 +0.5%） */
+export function levelChanges(id: CharId, from: number, to: number): StatChange[] {
+  const a = charStatsAt(id, from), b = charStatsAt(id, to);
+  return b.flatMap((r, i) => (r.raw !== a[i].raw ? [{ key: r.key, label: r.label, before: a[i].value, after: r.value, delta: `+${pctF(r.raw - a[i].raw)}` }] : []));
+}

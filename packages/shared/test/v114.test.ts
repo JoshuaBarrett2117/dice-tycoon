@@ -65,3 +65,21 @@ describe('v1.14 持续标识视图 marksOf', () => {
     expect(marksOf(b).seats[0].shield).toBe(false);
   });
 });
+
+import { charStats, charStatsAt, levelChanges } from '../src';
+describe('v1.14 养成成长值与升级对照', () => {
+  it('Lv.1 与基础能力值一致', () => {
+    for (const id of ['jin', 'xing', 'tang'] as const) expect(charStatsAt(id, 1).map(({ key, label, value }) => ({ key, label, value }))).toEqual(charStats(id));
+  });
+  it('升级只让基础 > 0 的项成长，且对照列出变化项', () => {
+    const ch = levelChanges('jin', 1, 2);
+    expect(ch.map((c) => c.key)).toEqual(['control', 'buildDiscount']);
+    expect(ch[0]).toMatchObject({ before: '45%', after: '45.5%', delta: '+0.5%' });
+    expect(ch[1]).toMatchObject({ before: '-8%', after: '-8.2%', delta: '+0.2%' });
+    expect(levelChanges('jin', 5, 5)).toEqual([]);
+    expect(levelChanges('tang', 1, 3).map((c) => c.key)).toEqual(['control', 'salaryBonus']);
+  });
+  it('满级 Lv.20 累计成长', () => {
+    expect(charStatsAt('xing', 20)[0].value).toBe('74.5%');
+  });
+});

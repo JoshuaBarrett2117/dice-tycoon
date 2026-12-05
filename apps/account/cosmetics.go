@@ -1,6 +1,9 @@
 package main
 
-import "sort"
+import (
+	"sort"
+	"time"
+)
 
 // v1.6 装饰商品：角色 / 角色外观 / 骰子皮肤。与对局道具卡（ItemValues，已下架）彻底分开。
 // 新角色上架：往 PaidChars 加入角色并往 buildCatalog 追加 Kind=KindChar 的条目（id 为 char_<角色>）。
@@ -41,7 +44,17 @@ type Cosmetic struct {
 	Name  string `json:"name"`
 	Price int    `json:"price"`
 	Char  string `json:"char,omitempty"`
+	// v1.14 商城分区数据：ListedAt 为上架时间（unix 秒，取自商品实际上架提交）；Sales / New / Hot 由 shopCategories 按真实数据计算后填入，不落库
+	ListedAt int64 `json:"listedAt,omitempty"`
+	Sales    int   `json:"sales"`
+	New      bool  `json:"new,omitempty"`
+	Hot      bool  `json:"hot,omitempty"`
 }
+
+const (
+	newWindowSec = 14 * 24 * 3600 // 上架 14 天内标「新品」
+	hotTopN      = 3              // 购买量前 3 且 >0 标「热销」
+)
 
 // 与客户端 / 引擎 characters.ts 的角色名保持一致（外观名 = 角色名 + 「·幻彩外观」）
 var charNames = map[string]string{"jin": "金多多", "li": "小狸", "wang": "铁算盘老王", "xing": "赛博阿星", "panda": "熊猫工头", "rock": "岩盾阿岩", "tang": "锦鲤阿棠"}
@@ -52,18 +65,18 @@ func buildCatalog() []Cosmetic {
 	prices := map[string]int{"jin": 200, "li": 150, "wang": 180, "xing": 250, "panda": 220, "rock": 300}
 	var c []Cosmetic
 	// v1.7 付费角色（提案值 500 金币 ≈ 8–10 场联机第一名奖励）
-	c = append(c, Cosmetic{ID: "char_tang", Kind: KindChar, Name: "锦鲤阿棠", Price: 500, Char: "tang"})
+	c = append(c, Cosmetic{ID: "char_tang", Kind: KindChar, Name: "锦鲤阿棠", Price: 500, Char: "tang", ListedAt: 1795085819})
 	for _, ch := range CharIDs {
 		if PaidChars[ch] {
 			continue // 付费角色暂无外观
 		}
-		c = append(c, Cosmetic{ID: "skin_" + ch, Kind: KindSkin, Name: charNames[ch] + "·幻彩外观", Price: prices[ch], Char: ch})
+		c = append(c, Cosmetic{ID: "skin_" + ch, Kind: KindSkin, Name: charNames[ch] + "·幻彩外观", Price: prices[ch], Char: ch, ListedAt: 1795078441})
 	}
 	c = append(c,
-		Cosmetic{ID: DiceClassic, Kind: KindDice, Name: "白玉金边骰子", Price: 80},
-		Cosmetic{ID: "dice_neon", Kind: KindDice, Name: "幻彩水晶骰子", Price: 120},
-		Cosmetic{ID: "dice_island", Kind: KindDice, Name: "海蓝糖果骰子", Price: 150},
-		Cosmetic{ID: "dice_gold", Kind: KindDice, Name: "宝石金骰子", Price: 200},
+		Cosmetic{ID: DiceClassic, Kind: KindDice, Name: "白玉金边骰子", Price: 80, ListedAt: 1796101513},
+		Cosmetic{ID: "dice_neon", Kind: KindDice, Name: "幻彩水晶骰子", Price: 120, ListedAt: 1795078441},
+		Cosmetic{ID: "dice_island", Kind: KindDice, Name: "海蓝糖果骰子", Price: 150, ListedAt: 1795078441},
+		Cosmetic{ID: "dice_gold", Kind: KindDice, Name: "宝石金骰子", Price: 200, ListedAt: 1795078441},
 	)
 	return c
 }
@@ -122,9 +135,37 @@ type ShopCategory struct {
 	Items []Cosmetic `json:"items"`
 }
 
-func shopCategories() []ShopCategory {
+// shopCategories 无销量数据的静态目录（兼容旧调用与单测）。
+func shopCategories() []ShopCategory { return shopCategoriesAt(nil, time.Now().Unix()) }
+
+// shopCategoriesAt 按真实数据标注分区：sales = 各商品被账号购买的数量（迁移赠送的白玉金边不计）；now 用于「新品」时间窗。
+func shopCategoriesAt(sales map[string]int, now int64) []ShopCategory {
+	// 热销：销量 > 0 的商品按销量降序（同量按 id）取前 hotTopN
+	type kv struct {
+		id string
+		n  int
+	}
+	var ranked []kv
+	for id, n := range sales {
+		if n > 0 {
+			ranked = append(ranked, kv{id, n})
+		}
+	}
+	sort.Slice(ranked, func(i, j int) bool {
+		if ranked[i].n != ranked[j].n {
+			return ranked[i].n > ranked[j].n
+		}
+		return ranked[i].id < ranked[j].id
+	})
+	hot := map[string]bool{}
+	for i := 0; i < len(ranked) && i < hotTopN; i++ {
+		hot[ranked[i].id] = true
+	}
 	cats := []ShopCategory{{ID: KindChar, Name: "角色", Items: []Cosmetic{}}, {ID: KindSkin, Name: "角色外观", Items: []Cosmetic{}}, {ID: KindDice, Name: "骰子皮肤", Items: []Cosmetic{}}}
 	for _, c := range cosmeticCatalog {
+		c.Sales = sales[c.ID]
+		c.Hot = hot[c.ID]
+		c.New = c.ListedAt > 0 && now-c.ListedAt >= 0 && now-c.ListedAt <= newWindowSec
 		for i := range cats {
 			if cats[i].ID == c.Kind {
 				cats[i].Items = append(cats[i].Items, c)
@@ -132,6 +173,22 @@ func shopCategories() []ShopCategory {
 		}
 	}
 	return cats
+}
+
+// CosmeticSales 统计各装饰商品的已购账号数（真实购买量）；迁移赠送的白玉金边不计入。
+func (s *Store) CosmeticSales() map[string]int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	out := map[string]int{}
+	for _, a := range s.byID {
+		for _, id := range a.Cosmetics.Owned {
+			if id == DiceClassic && a.ClassicGift {
+				continue
+			}
+			out[id]++
+		}
+	}
+	return out
 }
 
 // BuyCosmetic 金币购买装饰；对局道具卡与未知商品一律 ErrShopClosed/ErrInvalid（400）。

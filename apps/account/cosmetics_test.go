@@ -206,3 +206,40 @@ func TestPlainDiceDefaultAndMigration(t *testing.T) {
 		t.Fatalf("new account %+v", v.Cosmetics)
 	}
 }
+
+func TestShopSectionsRealData(t *testing.T) {
+	now := int64(1795078441) + 15*24*3600 // 旧商品已过新品窗，白玉金边仍在窗内
+	find := func(cats []ShopCategory, id string) Cosmetic {
+		for _, c := range cats {
+			for _, i := range c.Items {
+				if i.ID == id {
+					return i
+				}
+			}
+		}
+		t.Fatalf("missing %s", id)
+		return Cosmetic{}
+	}
+	cats := shopCategoriesAt(map[string]int{"dice_gold": 5, "dice_neon": 3, "char_tang": 2, "skin_jin": 1}, now)
+	if !find(cats, DiceClassic).New || find(cats, "dice_gold").New {
+		t.Fatal("new flag should follow listing time window")
+	}
+	if !find(cats, "dice_gold").Hot || !find(cats, "dice_neon").Hot || !find(cats, "char_tang").Hot || find(cats, "skin_jin").Hot {
+		t.Fatal("hot = top 3 by sales")
+	}
+	if find(cats, "dice_gold").Sales != 5 {
+		t.Fatal("sales passthrough")
+	}
+	none := shopCategoriesAt(nil, now)
+	for _, c := range none {
+		for _, i := range c.Items {
+			if i.Hot {
+				t.Fatalf("no sales => no hot: %s", i.ID)
+			}
+		}
+	}
+	later := shopCategoriesAt(nil, now+15*24*3600)
+	if find(later, DiceClassic).New {
+		t.Fatal("new window expires")
+	}
+}

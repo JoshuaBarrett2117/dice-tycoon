@@ -183,7 +183,7 @@ func (s *Server) train(w http.ResponseWriter, r *http.Request, a *Account, tok s
 }
 
 func (s *Server) shop(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, 200, map[string]any{"items": []ShopItem{}, "categories": shopCategories(), "train": map[string]int{"cost": TrainCost, "exp": TrainExp, "expPerLevel": expPerLevel, "maxLevel": maxLevel}})
+	writeJSON(w, 200, map[string]any{"items": []ShopItem{}, "categories": shopCategoriesAt(s.st.CosmeticSales(), s.now().Unix()), "train": map[string]int{"cost": TrainCost, "exp": TrainExp, "expPerLevel": expPerLevel, "maxLevel": maxLevel}})
 }
 
 func (s *Server) buy(w http.ResponseWriter, r *http.Request, a *Account, tok string) {
