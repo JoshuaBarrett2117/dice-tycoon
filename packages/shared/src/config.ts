@@ -245,7 +245,7 @@ export const THEME_KEY = 'dt:theme:v1';
  * 均为 32 格；角格固定 0 起点 / 8 无人岛 / 16 环球节庆 / 24 环球航班。
  * 特殊格叠加在「机会」格之上，复用 resolveTile 的 case 'card' 逻辑，不另写结算。
  */
-export type BoardId = 'classic' | 'island' | 'alpine';
+export type BoardId = 'classic' | 'island' | 'alpine' | 'neon';
 export const BOARD_DEFAULT: BoardId = 'classic';
 export const BOARD_KEY = 'dt:board:v1';
 type SpecialDef = { kind: 'teleport' | 'bonus'; name: string; to?: number; amount?: number; desc: string };
@@ -295,6 +295,20 @@ export const BOARD_CFGS: Record<BoardId, BoardCfg> = {
       ['环球航班', 'corner', 'airport'], ['阿斯本', 'g7'], ['幸运格', 'lucky'], ['犹他', 'g7'], ['富良野', 'tour'], ['税务局', 'tax'], ['夏蒙尼', 'g8'], ['圣莫里茨', 'g8'],
     ],
     specials: {},
+  },
+  neon: {
+    name: '霓虹都市', desc: '赛博霓虹夜景 32 格（第 4 张图，提案）：地价曲线更陡（老街廉价、CBD 天价），地铁快线传送门在 10 号、直播打赏奖金格在 26 号；不含幸运格',
+    groupPrice: { g1: 9, g2: 13, g3: 18, g4: 23, g5: 27, g6: 32, g7: 38, g8: 46 }, tourPrice: 24,
+    raw: [
+      ['起点', 'corner', 'start'], ['霓虹巷', 'g1'], ['旧电子街', 'g1'], ['机会', 'card'], ['夜市街', 'g1'], ['天际观景台', 'tour'], ['赛博港', 'g2'], ['光轨站', 'g2'],
+      ['无人岛', 'corner', 'island'], ['数据湾', 'g3'], ['机会', 'card'], ['全息广场', 'g3'], ['霓虹摩天轮', 'tour'], ['芯片谷', 'g4'], ['云端区', 'g4'], ['量子街', 'g4'],
+      ['环球节庆', 'corner', 'festival'], ['电音坊', 'g5'], ['机甲坞', 'g5'], ['机会', 'card'], ['全息剧场', 'tour'], ['天穹塔', 'g6'], ['星链大道', 'g6'], ['悬浮区', 'g6'],
+      ['环球航班', 'corner', 'airport'], ['黑曜中心', 'g7'], ['机会', 'card'], ['镭射CBD', 'g7'], ['不夜城夜市', 'tour'], ['税务局', 'tax'], ['未来之城', 'g8'], ['穹顶王座', 'g8'],
+    ],
+    specials: {
+      10: { kind: 'teleport', name: '地铁快线', to: 20, desc: '停留时乘地铁快线到全息剧场（不领月薪，并结算落地）' },
+      26: { kind: 'bonus', name: '直播打赏', amount: 30, desc: '停留时收到直播打赏 ¥30 万' },
+    },
   },
 };
 
