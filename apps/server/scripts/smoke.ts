@@ -3,12 +3,15 @@
  *   MATCH_TIMEOUT_MS=3000 SMOKE_SPEED=20 npm run dev:server     # 终端 1：缩短匹配超时与机器人等待
  *   SMOKE_FAST=1 npm run smoke -w @dt/server                    # 终端 2：整局打完并校验
  * 不加 SMOKE_FAST 也能跑（服务端用默认节奏），此时只校验「不死锁、无异常、回放可重放」，不要求打完一局。
+ * v1.15：SMOKE_BOARD=<棋盘 id> 让朋友房用指定棋盘（额外校验对局与回放的 board，默认配置项数不变）；
+ *        SMOKE_REPLAY_OUT=<路径> 把朋友房导出的回放写入文件，作为可核验记录。
  *
  * 覆盖：
  *  A. 朋友房：2 真人 + 机器人，回放导出可重放，名次摘要在终局后存在
  *  B. 观战：中途加入、任何操作被拒绝、观战席上限、/api/rooms 列出可观战房间、观战者收到的 sync 与玩家一致
  *  C. 快速匹配：4 人凑满立即开局（无机器人）；单人匹配可取消；单人超时由机器人补位开局并打完
  */
+import { writeFileSync } from 'node:fs';
 import { Client, type Room } from '@colyseus/sdk';
 import {
   ROOM_NAME, SPECTATE, actorOf, botAction, replayGame,
@@ -19,6 +22,8 @@ const URL = process.env.SERVER_URL || 'ws://localhost:2567';
 const HTTP = URL.replace(/^ws/, 'http');
 const SECONDS = Number(process.env.SMOKE_SECONDS || 60);
 const FAST = !!process.env.SMOKE_FAST;
+const BOARD = process.env.SMOKE_BOARD || '';
+const REPLAY_OUT = process.env.SMOKE_REPLAY_OUT || '';
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const fails: string[] = [];
 const check = (name: string, cond: unknown, extra: unknown = '') => {
@@ -61,7 +66,7 @@ async function rooms(): Promise<RoomBrief[]> {
 // ───────────── A + B：朋友房 + 观战 ─────────────
 console.log('A/B 朋友房与观战');
 const c = new Client(URL);
-const a = await human(c, '测试甲', 'jin');
+const a = await human(c, '测试甲', 'jin', BOARD ? { board: BOARD } : {});
 const bRoom = await new Client(URL).joinById(a.room.roomId, { name: '测试乙', charId: 'li' });
 const b = { room: bRoom, st: wire(bRoom, '测试乙', true) };
 await sleep(300);
@@ -102,6 +107,8 @@ a.room.send('exportReplay', {});
 await sleep(600);
 const rec = a.st.replay;
 check('回放可重放且 seq 一致', rec && replayGame(rec).state.seq === rec.result?.seq);
+if (BOARD) check(`对局与回放使用棋盘 ${BOARD}`, (a.st.last?.board ?? 'classic') === BOARD && (rec?.board ?? 'classic') === BOARD, [a.st.last?.board, rec?.board]);
+if (REPLAY_OUT && rec) writeFileSync(REPLAY_OUT, JSON.stringify(rec));
 if (a.st.ended) check('终局回放摘要含名次与胜者', rec?.result?.ranking?.[0]?.won === true && rec.result.ranking.length === 4);
 spectators[0].room.send('exportReplay', {});
 await sleep(400);
