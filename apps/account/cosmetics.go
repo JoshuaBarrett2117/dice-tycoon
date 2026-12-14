@@ -56,7 +56,7 @@ const (
 	hotTopN      = 3              // 购买量前 3 且 >0 标「热销」
 )
 
-// 与客户端 / 引擎 characters.ts 的角色名保持一致（外观名 = 角色名 + 「·幻彩外观」）
+// 与客户端 / 引擎 characters.ts 的角色名保持一致（首套外观名 = 角色名 + 「·幻彩外观」）
 var charNames = map[string]string{"jin": "金多多", "li": "小狸", "wang": "铁算盘老王", "xing": "赛博阿星", "panda": "熊猫工头", "rock": "岩盾阿岩", "tang": "锦鲤阿棠"}
 
 var cosmeticCatalog = buildCatalog()
@@ -73,6 +73,7 @@ func buildCatalog() []Cosmetic {
 		c = append(c, Cosmetic{ID: "skin_" + ch, Kind: KindSkin, Name: charNames[ch] + "·幻彩外观", Price: prices[ch], Char: ch, ListedAt: 1795078441})
 	}
 	c = append(c,
+		Cosmetic{ID: "skin_xingholo", Kind: KindSkin, Name: charNames["xing"] + "·全息霓虹机甲", Price: 250, Char: "xing", ListedAt: 1797230787},
 		Cosmetic{ID: DiceClassic, Kind: KindDice, Name: "白玉金边骰子", Price: 80, ListedAt: 1796101513},
 		Cosmetic{ID: "dice_neon", Kind: KindDice, Name: "幻彩水晶骰子", Price: 120, ListedAt: 1795078441},
 		Cosmetic{ID: "dice_island", Kind: KindDice, Name: "海蓝糖果骰子", Price: 150, ListedAt: 1795078441},

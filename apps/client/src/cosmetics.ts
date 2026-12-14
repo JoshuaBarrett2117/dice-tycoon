@@ -8,7 +8,7 @@ export function setEquipped(e: Equipped | undefined | null) {
   try { localStorage.setItem(KEY, JSON.stringify(cur)); } catch { /* ignore */ }
 }
 export const getEquipped = (): Equipped => cur;
-/** 当前装备的某角色外观贴图名（无则 null） */
+/** 外观 SKU 与贴图别名一致（例如 skin_xingholo）；保持 skin_ + 纯小写字母，旧 SKU 无需迁移。 */
 export const skinOf = (charId: string): string | null => (cur[`skin:${charId}`] && /^skin_[a-z]+$/.test(cur[`skin:${charId}`]) ? cur[`skin:${charId}`] : null);
 /** 当前骰子皮肤 class 后缀（无则 null＝经典） */
 export const diceSkin = (): string | null => (/^dice_[a-z]+$/.test(cur.dice || '') ? cur.dice!.slice(5) : null);

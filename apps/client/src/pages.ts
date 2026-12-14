@@ -5,7 +5,7 @@ import { AU } from './audio/audio';
 import { esc, charPng } from './ui/kit';
 import * as K from './ui/kit';
 import { glyph } from './ui/icons';
-import { getEquipped } from './cosmetics';
+import { skinOf } from './cosmetics';
 
 export interface PagesCtx {
   prefs: { charId: CharId; server: string };
@@ -129,10 +129,11 @@ export async function showChars(note = '', ok = false) {
   charSel = sel;
   const lvOf = (c: CharId) => acc?.chars[c]?.level ?? 1;
   const unlocked = (c: CharId) => X.charUnlocked(c);
+  const portrait = (c: CharId) => { const skin = skinOf(c); return skin ? K.productImg(skin) : charPng(c); };
   const list = CHAR_IDS.map((c) => {
     const D = CHARACTERS[c], lock = !unlocked(c);
     return `<button class="cl ${c === sel ? 'sel' : ''} ${lock ? 'locked' : ''}" data-c="${c}" style="--c:${D.color}" aria-pressed="${c === sel}">
-      <span class="cimg">${K.img(charPng(c), '', D.name)}</span><b>${esc(D.name)}</b>
+      <span class="cimg">${K.img(portrait(c), '', D.name)}</span><b>${esc(D.name)}</b>
       <small>${lock ? `${glyph('lock', 11)}商城解锁` : acc ? `Lv.${lvOf(c)}` : '可选用'}</small>
       ${c === X.prefs.charId ? '<i class="duty">出战</i>' : ''}</button>`;
   }).join('');
@@ -146,15 +147,14 @@ export async function showChars(note = '', ok = false) {
     const grow = nxt[i].raw - r.raw;
     return `<tr><td>${esc(r.label)}</td><td><b>${esc(r.value)}</b></td><td class="up">${grow > 0 && !max ? `升级后 ${esc(nxt[i].value)}` : r.raw > 0 && max ? '满级' : '—'}</td></tr>`;
   }).join('');
-  const skinId = 'skin_' + sel;
-  const skinInfo = info?.categories?.flatMap((c) => c.items).find((i) => i.id === skinId);
-  const skinOn = equipped['skin:' + sel] === skinId;
-  let skinBtn = '';
-  if (skinInfo) {
-    if (!acc) skinBtn = `<button class="btn ghost" data-login="1">${glyph('lock', 14)}外观需登录</button>`;
-    else if (own.has(skinId)) skinBtn = `<button class="btn ${skinOn ? 'green' : 'blue'}" data-skin="${skinId}" data-on="${skinOn ? 0 : 1}">${skinOn ? `${glyph('check', 14)}外观已装备` : '装备外观'}</button>`;
-    else skinBtn = `<button class="btn ghost" data-go="shop">外观 ${skinInfo.price} 金币 · 去商城</button>`;
-  }
+  const skins = info?.categories?.find((c) => c.id === 'skin')?.items.filter((i) => i.kind === 'skin' && i.char === sel) ?? [];
+  const skinButtons = skins.map((skin) => {
+    const id = esc(skin.id), name = esc(skin.name);
+    const on = equipped['skin:' + sel] === skin.id;
+    if (!acc) return `<button class="btn ghost" data-login="1">${glyph('lock', 14)}${name} · 登录</button>`;
+    if (!own.has(skin.id)) return `<button class="btn ghost" data-go="shop">${name} · ${skin.price} 金币</button>`;
+    return `<button class="btn ${on ? 'green' : 'blue'}" data-skin="${id}" data-on="${on ? 0 : 1}" aria-pressed="${on}">${on ? '已装备' : '装备'} · ${name}</button>`;
+  }).join('');
   const dutyBtn = lock ? `<button class="btn ghost" data-go="shop">${glyph('lock', 14)}去商城解锁</button>`
     : sel === X.prefs.charId ? `<button class="btn green" disabled>${glyph('check', 14)}出战中</button>` : '<button class="btn gold" data-duty="1">设为出战角色</button>';
   const trainBtn = !acc ? `<button class="btn ghost" data-login="1">${glyph('lock', 14)}登录后可训练</button>`
@@ -170,7 +170,7 @@ export async function showChars(note = '', ok = false) {
     <div class="pbody scroll"><div class="cpg">
       <div class="clist" role="list">${list}</div>
       <section class="cdet card ${lock ? 'locked' : ''}" style="--c:${D.color}">
-        <div class="chead"><div class="cart">${K.img(charPng(sel), '', D.name)}</div>
+        <div class="chead"><div class="cart">${K.img(portrait(sel), '', D.name)}</div>
           <div class="cinfo"><h3>${esc(D.name)}${lock ? `<span class="lockb">${glyph('lock', 12)}商城解锁</span>` : PAID_CHAR_IDS.includes(sel) ? '<span class="newb">已拥有</span>' : ''}</h3>
             <div class="hint">${esc(D.skill)}</div>
             <div class="hint xs">主动技能「${esc(D.active.name)}」：${esc(D.active.desc)}</div>
@@ -178,7 +178,8 @@ export async function showChars(note = '', ok = false) {
           </div></div>
         <table class="stt"><thead><tr><th>能力值</th><th>当前${acc && !lock ? ` Lv.${lv}` : ''}</th><th>下一级</th></tr></thead><tbody>${rows}</tbody></table>
         ${up}
-        <div class="cacts">${dutyBtn}${skinBtn}${trainBtn}</div>
+        <div class="cacts">${dutyBtn}${trainBtn}</div>
+        ${skinButtons ? `<div class="cacts" role="group" aria-label="角色外观">${skinButtons}</div>` : ''}
       </section>
     </div></div>
     ${noteHtml(note, ok)}
@@ -188,9 +189,12 @@ export async function showChars(note = '', ok = false) {
   o.querySelectorAll<HTMLButtonElement>('[data-login]').forEach((b) => (b.onclick = () => { click(); void X.account(); }));
   o.querySelector<HTMLButtonElement>('[data-duty]')?.addEventListener('click', () => { click(); X.saveChar(sel); void showChars(`「${D.name}」已设为出战角色`, true); });
   const again = (n: string, k: boolean) => void showChars(n, k);
-  o.querySelector<HTMLButtonElement>('[data-skin]')?.addEventListener('click', function (this: HTMLButtonElement) {
-    const on = this.dataset.on === '1';
-    void act(o, again, async () => { await A.equip(X.prefs.server, this.dataset.skin!, on); return `${on ? '已装备' : '已卸下'}「${D.name}」外观`; })();
+  o.querySelectorAll<HTMLButtonElement>('[data-skin]').forEach((b) => {
+    b.onclick = act(o, again, async () => {
+      const id = b.dataset.skin!, on = b.dataset.on === '1';
+      await A.equip(X.prefs.server, id, on);
+      return `${on ? '已装备' : '已卸下'}「${skins.find((i) => i.id === id)?.name ?? D.name}」`;
+    });
   });
   o.querySelector<HTMLButtonElement>('[data-tr]')?.addEventListener('click', function (this: HTMLButtonElement) {
     if (this.dataset.poor) { setNote(o, `金币不足：训练需要 ${tr.cost} 金币`); return; }
@@ -244,5 +248,4 @@ export async function showDice(note = '', ok = false) {
     await A.equip(X.prefs.server, id, on);
     return `${on ? '已装备' : '已卸下'}「${id === 'dice_plain' ? '普通骰子' : dice.find((i) => i.id === id)?.name ?? id}」，下一局对局立即生效`;
   })));
-  void getEquipped;
 }

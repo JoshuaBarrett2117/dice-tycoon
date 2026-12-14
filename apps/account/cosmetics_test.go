@@ -18,8 +18,8 @@ func TestCosmeticsShopBuyEquip(t *testing.T) {
 	for _, x := range cats {
 		n += len(x.(map[string]any)["items"].([]any))
 	}
-	if n != 11 { // v1.13：含商城出售的白玉金边
-		t.Fatalf("want 11 items got %d", n)
+	if n != 12 { // v1.15：含赛博阿星第二套外观
+		t.Fatalf("want 12 items got %d", n)
 	}
 	// 买骰子皮肤 120：200→80
 	c, r = call(t, s, "POST", "/api/account/shop/buy", tok, map[string]any{"item": "dice_neon"})
@@ -241,5 +241,63 @@ func TestShopSectionsRealData(t *testing.T) {
 	later := shopCategoriesAt(nil, now+15*24*3600)
 	if find(later, DiceClassic).New {
 		t.Fatal("new window expires")
+	}
+}
+
+// The two Xing skins are independent purchases, but share one active slot.
+func TestXingSkinPurchaseAndSwitch(t *testing.T) {
+	const classic, hologram = "skin_xing", "skin_xingholo"
+	s, _ := newSrv(t)
+	_, r := call(t, s, "POST", "/api/account/register", "", cred{"xingfan", "secret1"})
+	tok := r["token"].(string)
+	id := r["account"].(map[string]any)["id"].(string)
+	call(t, s, "POST", "/internal/grant", "tok", map[string]any{"accountId": id, "coins": 400})
+	if c, r := call(t, s, "POST", "/api/account/equip", tok, map[string]any{"item": hologram}); c != 400 {
+		t.Fatalf("unowned equip: %d %v", c, r)
+	}
+	buy := func(item string, coins float64) {
+		t.Helper()
+		c, r := call(t, s, "POST", "/api/account/shop/buy", tok, map[string]any{"item": item})
+		if c != 200 || r["account"].(map[string]any)["coins"] != coins {
+			t.Fatalf("buy %s: %d %v", item, c, r)
+		}
+	}
+	equip := func(item string) {
+		t.Helper()
+		c, r := call(t, s, "POST", "/api/account/equip", tok, map[string]any{"item": item})
+		if c != 200 {
+			t.Fatalf("equip %s: %d %v", item, c, r)
+		}
+	}
+	buy(classic, 350)
+	equip(classic)
+	buy(hologram, 100)
+	equip(hologram)
+	// An old client trying to unequip the inactive item cannot clear the slot.
+	call(t, s, "POST", "/api/account/unequip", tok, map[string]any{"item": classic})
+	a, _ := s.st.View(id)
+	if a.Cosmetics.Equipped["skin:xing"] != hologram || !a.Cosmetics.has(classic) || !a.Cosmetics.has(hologram) {
+		t.Fatalf("both owned, only hologram equipped: %+v", a.Cosmetics)
+	}
+	equip(classic)
+	a, _ = s.st.View(id)
+	if a.Cosmetics.Equipped["skin:xing"] != classic || !a.Cosmetics.has(hologram) {
+		t.Fatalf("classic is still compatible: %+v", a.Cosmetics)
+	}
+	item, ok := cosmeticByID(hologram)
+	if !ok || item.Kind != KindSkin || item.Char != "xing" || item.Price != 250 || item.ListedAt <= 0 {
+		t.Fatalf("hologram catalog entry: %+v", item)
+	}
+	for _, tc := range []struct {
+		now  int64
+		want bool
+	}{{item.ListedAt - 1, false}, {item.ListedAt, true}, {item.ListedAt + newWindowSec + 1, false}} {
+		for _, cat := range shopCategoriesAt(nil, tc.now) {
+			for _, it := range cat.Items {
+				if it.ID == hologram && it.New != tc.want {
+					t.Fatalf("new flag at %d: got %v want %v", tc.now, it.New, tc.want)
+				}
+			}
+		}
 	}
 }
