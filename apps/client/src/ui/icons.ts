@@ -15,6 +15,7 @@ const P: Record<string, string> = {
   props: '<path d="M4 20h16M6 20V10l6-5 6 5v10M10 20v-5h4v5"/>',
   log: '<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
   tang: '<path d="M3 12c3-5 9-5 13 0-4 5-10 5-13 0zM16 12l5-4v8zM8 11h.01"/>',
+  dang: '<path d="M6 4h12v16l-3-2-3 2-3-2-3 2z"/><path d="M9 9h6M9 13h4"/>',
   // 技能（按角色）
   jin: '<circle cx="12" cy="12" r="9"/><path d="M12 7v10M9.5 9.5h4a1.5 1.5 0 010 3h-3a1.5 1.5 0 000 3h4"/>',
   li: '<path d="M4 20h16M6 20V9l6-5 6 5v11M10 20v-6h4v6"/>',
@@ -33,7 +34,7 @@ const COLORS: Record<string, [string, string]> = {
   demolish: ['#ff9aa2', '#d6284a'], freeBuild: ['#a8e86b', '#3ba31c'], teleport: ['#c9a2ff', '#7a3fe0'], swap: ['#7fd8ff', '#1783c9'],
   taxFree: ['#ffd1e8', '#e0489c'], freeze: ['#bdeeff', '#3fa9e8'], forceBuy: ['#ffd23f', '#c2410c'],
   jin: ['#ffe27a', '#f0a000'], li: ['#ffb36b', '#e8590c'], wang: ['#ffd36b', '#b45309'], xing: ['#ffa6f0', '#c026d3'],
-  panda: ['#cbd5e1', '#475569'], rock: ['#9fe0ff', '#2a6fe0'], tang: ['#ff9f7a', '#e11d48'],
+  panda: ['#cbd5e1', '#475569'], rock: ['#9fe0ff', '#2a6fe0'], tang: ['#ff9f7a', '#e11d48'], dang: ['#67e8f9', '#0e7490'],
   skill: ['#ffd25a', '#ff7a00'], shop: ['#7ee0c3', '#0f9d76'], props: ['#8ec5ff', '#2f6fe0'], log: ['#c9a2ff', '#7a3fe0'], auction: ['#ffe27a', '#f0a000'],
 };
 export function icon(id: string, size = 26): string {

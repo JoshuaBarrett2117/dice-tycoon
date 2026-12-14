@@ -1,5 +1,5 @@
 import './style.css';
-import { BOARD_CFGS, BOARD_IDS, type BoardId, CHARACTERS, CHAR_IDS, FREE_CHAR_IDS, PAID_CHAR_IDS, THEMES, THEME_IDS, achievementView, applyDigest, computeStats, dailyView, digestRecord, entryFromRecord, type BotDifficulty, type ThemeId, type CharId, type GameRecord, type RoomBrief, type SeatConfig } from '@dt/shared';
+import { BOARD_CFGS, BOARD_IDS, type BoardId, CHARACTERS, CHAR_IDS, canPlayerUseChar, pickBotChars, THEMES, THEME_IDS, achievementView, applyDigest, computeStats, dailyView, digestRecord, entryFromRecord, type BotDifficulty, type ThemeId, type CharId, type GameRecord, type RoomBrief, type SeatConfig } from '@dt/shared';
 import { getEquipped } from './cosmetics';
 import { initPages, showShop, showChars, showDice } from './pages';
 const equippedDice = (): { dice?: string } => (getEquipped().dice ? { dice: getEquipped().dice } : {});
@@ -93,7 +93,7 @@ function showGate(note = '', ok = false) {
 // ───────────────────────── 主菜单 ─────────────────────────
 export const VERSION = 'v1.14';
 /** 付费角色需登录且已购才可选；免费角色恒可选 */
-const charUnlocked = (c: CharId) => !PAID_CHAR_IDS.includes(c) || A.ownedChars.has(c);
+const charUnlocked = (c: CharId) => canPlayerUseChar(c, 'online', A.ownedChars);
 const DICE_ICON = 'dice';
 const DIFF_OPTS: K.SegOption[] = [{ value: 'easy', label: '简单' }, { value: 'normal', label: '普通' }, { value: 'hard', label: '困难' }];
 /** 首页功能入口的状态摘要：金币 / 已拥有角色数 / 当前骰子皮肤（来自账号与商城真实数据；游客显示登录提示） */
@@ -380,9 +380,10 @@ function showProfile(note = '') {
 
 // ───────────────────────── 单机 ─────────────────────────
 function startSolo() {
-  if (PAID_CHAR_IDS.includes(prefs.charId)) { showMenu('单机模式仅限 6 名免费角色，付费角色只能用于登录后的联机对战'); return; }
+  if (!canPlayerUseChar(prefs.charId, 'solo')) { showMenu('单机模式仅限 6 名免费角色，付费角色只能用于登录后的联机对战'); return; }
   closeOverlay();
-  const others = FREE_CHAR_IDS.filter((c) => c !== prefs.charId);
+  // v1.15 单机对手从机器人池（6 免费 + 典当阿当）随机挑选；机器人用付费角色不影响玩家权限
+  const others = pickBotChars([prefs.charId], 3);
   const seats: SeatConfig[] = [
     { id: 'me', name: prefs.name, charId: prefs.charId, accountId, ...(getEquipped().dice ? { dice: getEquipped().dice } : {}) },
     { id: 'bot1', name: '阿柚', charId: others[0], isBot: true, difficulty: prefs.difficulty },

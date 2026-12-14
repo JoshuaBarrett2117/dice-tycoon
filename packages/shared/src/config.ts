@@ -49,6 +49,10 @@ export const RULES = {
   pandaSkillCash: 10,
   /** 岩盾「固若金汤」：向现金最多的对手收取的保护费（万，提案值） */
   rockSkillFee: 5,
+  /** v1.15 典当阿当「赎当」：赎回价减免比例、减免上限（万）、无可赎回时的周转金（万） */
+  dangSkillRedeemRate: 0.5,
+  dangSkillCap: 30,
+  dangSkillCash: 10,
 
   // ── v0.2 阶段 2：全局事件 / 色组加成 / 机会卡（均为提案值）──
   /** 每隔几回合在回合开始时抽一次全局事件（第 N、2N… 回合第一位玩家的回合开始） */

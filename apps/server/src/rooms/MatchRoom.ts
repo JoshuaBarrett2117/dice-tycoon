@@ -1,6 +1,6 @@
 import { Room, type Client } from '@colyseus/core';
 import {
-  BOARD_DEFAULT, BOARD_IDS, CHARACTERS, CHAR_IDS, FREE_CHAR_IDS, SPECTATE, TURN_TIMEOUT_MS,
+  BOARD_DEFAULT, BOARD_IDS, CHARACTERS, CHAR_IDS, pickBotChars, SPECTATE, TURN_TIMEOUT_MS,
   ActionGuard, BOT_DEFAULT_DIFFICULTY, MatchQueue, buildMatchSummary, checkReplayConsistency, classifyReject, ReplayRecorder, validDice, actorOf, animBudget, applyAction, botAction, createGame, openingEvents,
   type Action, type BoardId, type CharId, type GameEvent, type GameState, type JoinOptions, type LobbySeat, type RoomBrief,
 } from '@dt/shared';
@@ -167,11 +167,11 @@ export class MatchRoom extends Room {
   private startGame() {
     if (this.game) return;
     this.queueTimer?.clear();
-    const used = new Set(this.seats.map((s) => s.charId));
+    // v1.15 机器人补位：从机器人池（6 免费 + 典当阿当）随机挑未被占用的角色；机器人不走已购校验，不改变玩家付费权限
+    const picks = pickBotChars(this.seats.map((s) => s.charId), 4 - this.seats.length);
     let b = 0;
     while (this.seats.length < 4) {
-      const charId = FREE_CHAR_IDS.find((c) => !used.has(c)) ?? 'panda';
-      used.add(charId);
+      const charId = picks[b];
       this.seats.push({ sessionId: null, name: BOT_NAMES[b++] ?? `机器人${b}`, charId, isBot: true, ready: true, connected: true });
     }
     // 不能 lock()：locked 的房间连 joinById 也会拒绝，观战者就进不来。

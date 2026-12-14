@@ -11,7 +11,7 @@ export const img = (src: string, cls = '', alt = '') => `<img class="${cls}" src
 export const coin = (n: number | string, cls = '') => `<span class="coinv ${cls}">${img(assetUrl('coin.png'), 'ci')}<b>${n}</b></span>`;
 
 /** 商品图：char_tang→char7.png；skin_<ch>→skin_<ch>.png；dice_<x>→dice_<x>.png */
-const CHAR_PNG: Record<string, string> = { jin: 'char1', li: 'char2', wang: 'char3', xing: 'char4', panda: 'char5', rock: 'char6', tang: 'char7' };
+const CHAR_PNG: Record<string, string> = { jin: 'char1', li: 'char2', wang: 'char3', xing: 'char4', panda: 'char5', rock: 'char6', tang: 'char7', dang: 'char8' };
 export const charPng = (c: string) => assetUrl(`${CHAR_PNG[c] ?? 'char1'}.png`);
 export function productImg(id: string): string {
   if (id.startsWith('char_')) return charPng(id.slice(5));

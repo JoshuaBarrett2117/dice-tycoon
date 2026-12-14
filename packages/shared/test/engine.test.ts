@@ -1395,7 +1395,7 @@ describe('v1.7 付费角色：锦鲤阿棠（tang）', () => {
     expect(replayGame(JSON.parse(JSON.stringify(rec.toRecord(s)))).state).toEqual(s);
   });
   it('FREE/PAID 角色划分', () => {
-    expect(PAID_CHAR_IDS).toEqual(['tang']);
+    expect(PAID_CHAR_IDS).toEqual(['tang', 'dang']);
     expect(FREE_CHAR_IDS).toHaveLength(6);
     expect(FREE_CHAR_IDS).not.toContain('tang');
   });

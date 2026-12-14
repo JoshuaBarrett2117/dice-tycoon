@@ -4,7 +4,7 @@
  */
 import {
   BOARD_SIZE, boardOf, CHARACTERS, ITEMS, ITEM_PRICES, ITEM_IDS, RULES, logOf, GROUP_COLOR, GROUPS, TURN_TIMEOUT_MS, ZONES,
-  actorOf, controlOf, investedValue, mortgageValue, redeemCost, tollOf, totalAssets,
+  actorOf, controlOf, investedValue, mortgagePayout, redeemCost, tollOf, totalAssets,
   GLOBAL_EVENTS,
   type Action, type GameEvent, type GameRecord, type GameState, type ItemId, type Pending, type WinReason,
   sellPrice,
@@ -175,7 +175,7 @@ export class Director {
           const m = s.tiles[i].mortgaged;
           return {
             name: this.bd[i].name, info: `投入 ¥${investedValue(s, i)} 万${m ? ' · 抵押中' : ` · 过路费 ¥${tollOf(s, i)} 万`}`,
-            action: m ? `赎回 -¥${redeemCost(s, i)}万` : `抵押 +¥${mortgageValue(s, i)}万`,
+            action: m ? `赎回 -¥${redeemCost(s, i)}万` : `抵押 +¥${mortgagePayout(s, this.me, i)}万`,
             can: m ? s.seats[this.me].cash >= redeemCost(s, i) : true,
             mortgaged: m,
             go: () => press({ type: m ? 'redeem' : 'mortgage', tile: i }),

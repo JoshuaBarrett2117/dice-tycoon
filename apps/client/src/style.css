@@ -395,6 +395,7 @@ button { font-family: inherit; }
 .pcard:hover { transform: translateY(-3px); }
 .pcard .pimg { position: relative; height: 156px; display: flex; align-items: center; justify-content: center; padding: 8px; background: radial-gradient(circle at 50% 45%, #ffffff, #dbe8ff 70%); }
 .pcard.char .pimg { background: radial-gradient(circle at 50% 45%, #fff, #ffd6ea 70%); }
+.pcard.char.c-dang .pimg { background: radial-gradient(circle at 50% 45%, #fff, #c6f1f8 70%); }
 .pcard.dice .pimg { background: radial-gradient(circle at 50% 45%, #fff, #ffe8b0 70%); }
 .pcard .pimg img { max-height: 100%; max-width: 100%; object-fit: contain; filter: drop-shadow(0 6px 4px rgba(20,30,70,.25)); }
 .pcard.skin .pimg img, .pcard.char .pimg img { height: 100%; }
