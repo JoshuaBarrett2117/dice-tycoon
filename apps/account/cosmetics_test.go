@@ -18,8 +18,8 @@ func TestCosmeticsShopBuyEquip(t *testing.T) {
 	for _, x := range cats {
 		n += len(x.(map[string]any)["items"].([]any))
 	}
-	if n != 12 { // v1.15：含赛博阿星第二套外观
-		t.Fatalf("want 12 items got %d", n)
+	if n != len(cosmeticCatalog) || n < 13 { // v1.15：含赛博阿星第二套外观 + 付费角色典当阿当（按目录总数校验，便于后续上新）
+		t.Fatalf("want %d items got %d", len(cosmeticCatalog), n)
 	}
 	// 买骰子皮肤 120：200→80
 	c, r = call(t, s, "POST", "/api/account/shop/buy", tok, map[string]any{"item": "dice_neon"})
@@ -299,5 +299,65 @@ func TestXingSkinPurchaseAndSwitch(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// v1.15 付费角色典当阿当：商城 500 金币（角色分类）、新品按真实上架时间、未购不可选 / 购买后可选、可训练
+func TestPaidCharDang(t *testing.T) {
+	if !PaidChars["dang"] || charNames["dang"] != "典当阿当" {
+		t.Fatal("dang should be a paid char")
+	}
+	it, ok := cosmeticByID("char_dang")
+	if !ok || it.Kind != KindChar || it.Price != 500 || it.Char != "dang" || it.ListedAt <= 1796475906 {
+		t.Fatalf("catalog char_dang %+v", it)
+	}
+	isNew := func(now int64) bool {
+		for _, c := range shopCategoriesAt(nil, now) {
+			for _, i := range c.Items {
+				if i.ID == "char_dang" {
+					if c.ID != KindChar {
+						t.Fatalf("char_dang in %s", c.ID)
+					}
+					return i.New
+				}
+			}
+		}
+		t.Fatal("shop lacks char_dang")
+		return false
+	}
+	if !isNew(it.ListedAt+3600) || isNew(it.ListedAt+15*24*3600) || isNew(it.ListedAt-3600) {
+		t.Fatal("新品标注应按真实上架时间 14 天窗口")
+	}
+	s, _ := newSrv(t)
+	_, r := call(t, s, "POST", "/api/account/register", "", cred{"dandan", "secret1"})
+	tok := r["token"].(string)
+	id := r["account"].(map[string]any)["id"].(string)
+	owns := func() bool {
+		c, r := call(t, s, "GET", "/internal/owns?account="+id+"&char=dang", "tok", nil)
+		if c != 200 {
+			t.Fatalf("owns %d", c)
+		}
+		o, _ := r["owned"].(bool)
+		return o
+	}
+	if owns() {
+		t.Fatal("未购不应可选")
+	}
+	if c, _ := call(t, s, "POST", "/api/account/shop/buy", tok, map[string]any{"item": "char_dang"}); c != 402 {
+		t.Fatalf("poor %d", c)
+	}
+	call(t, s, "POST", "/internal/grant", "tok", map[string]any{"accountId": id, "coins": 400})
+	if c, r := call(t, s, "POST", "/api/account/shop/buy", tok, map[string]any{"item": "char_dang"}); c != 200 || r["account"].(map[string]any)["coins"].(float64) != 100 {
+		t.Fatalf("buy %d %v", c, r)
+	}
+	if !owns() {
+		t.Fatal("购买后应可选")
+	}
+	// 买了典当阿当不代表拥有锦鲤阿棠
+	if _, r := call(t, s, "GET", "/internal/owns?account="+id+"&char=tang", "tok", nil); r["owned"] == true {
+		t.Fatal("tang should stay locked")
+	}
+	if c, r := call(t, s, "POST", "/api/account/train", tok, map[string]any{"char": "dang"}); c != 200 || r["account"].(map[string]any)["chars"].(map[string]any)["dang"].(map[string]any)["exp"].(float64) != 40 {
+		t.Fatalf("train %d %v", c, r)
 	}
 }

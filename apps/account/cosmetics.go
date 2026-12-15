@@ -57,7 +57,7 @@ const (
 )
 
 // 与客户端 / 引擎 characters.ts 的角色名保持一致（首套外观名 = 角色名 + 「·幻彩外观」）
-var charNames = map[string]string{"jin": "金多多", "li": "小狸", "wang": "铁算盘老王", "xing": "赛博阿星", "panda": "熊猫工头", "rock": "岩盾阿岩", "tang": "锦鲤阿棠"}
+var charNames = map[string]string{"jin": "金多多", "li": "小狸", "wang": "铁算盘老王", "xing": "赛博阿星", "panda": "熊猫工头", "rock": "岩盾阿岩", "tang": "锦鲤阿棠", "dang": "典当阿当"}
 
 var cosmeticCatalog = buildCatalog()
 
@@ -66,6 +66,8 @@ func buildCatalog() []Cosmetic {
 	var c []Cosmetic
 	// v1.7 付费角色（提案值 500 金币 ≈ 8–10 场联机第一名奖励）
 	c = append(c, Cosmetic{ID: "char_tang", Kind: KindChar, Name: "锦鲤阿棠", Price: 500, Char: "tang", ListedAt: 1795085819})
+	// v1.15 付费角色典当阿当（500 金币，同锦鲤阿棠）；ListedAt = 上架提交时间
+	c = append(c, Cosmetic{ID: "char_dang", Kind: KindChar, Name: "典当阿当", Price: 500, Char: "dang", ListedAt: 1797232245})
 	for _, ch := range CharIDs {
 		if PaidChars[ch] {
 			continue // 付费角色暂无外观

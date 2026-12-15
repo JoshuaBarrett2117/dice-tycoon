@@ -8,3 +8,4 @@
 - `dice_classic/neon/island/gold.png`：骰子皮肤商品图（v1.12 起直接用游戏内 v1.11 3D 骰子渲染：白玉金边/幻彩水晶/海蓝糖果/宝石金）。
 - `bg.jpg`、`bld1–4.png`、`c_start/island/fest/air.png`、`coin.png`：背景、建筑等级、角格、金币。
 - #15、#16 曾误将 PNG 当占位图换成 SVG，已于 2026-11-20 回滚（b7ee358）。
+- `char8.png`（典当阿当，v1.15）：同一 Q 版 3D 风格，以 `char7.png` / `char3.png` 为风格参考生成后抠图、裁边，缩放到 600px 高、透明背景（与 char6/char7 同规格）。

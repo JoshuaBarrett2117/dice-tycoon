@@ -141,6 +141,14 @@ export function totalAssets(s: GameState, seat: number): number {
 export function mortgageValue(s: GameState, i: number): number {
   return Math.round(investedValue(s, i) * RULES.mortgageRatio);
 }
+/**
+ * v1.15 实际抵押得款（按抵押人角色）：标准得款 ×(1 + mortgageBonus)，且不超过该格赎回价，
+ * 保证「抵押 → 赎回」不能套利；mortgageBonus 为 0 的角色恒等于 mortgageValue（旧回放不变）。
+ */
+export function mortgagePayout(s: GameState, seat: number, i: number): number {
+  const base = mortgageValue(s, i), b = CHARACTERS[s.seats[seat].charId].mortgageBonus ?? 0;
+  return b ? Math.min(redeemCost(s, i), Math.round(base * (1 + b))) : base;
+}
 /** 赎回价 = 抵押得款 × redeemMult */
 export function redeemCost(s: GameState, i: number): number {
   return Math.round(mortgageValue(s, i) * RULES.redeemMult);
@@ -727,6 +735,17 @@ function useSkill(ctx: Ctx, seat: number): string | null {
     case 'wang': p.wangToll = true; break;
     case 'xing': p.xingPerfect = true; break;
     case 'tang': p.doubleSalary = true; break; // 锦鲤附体：下次过起点月薪 ×doubleSalaryMult（paySalary 结算后清零）
+    case 'dang': {
+      // 赎当：在现金付得起优惠价的自有抵押地产中，选赎回价最高者（同价取序号小）减免 dangSkillRedeemRate（上限 dangSkillCap）后赎回；
+      // 没有可赎回的（无抵押 / 都付不起）则获得 dangSkillCash 周转金。确定性、不消耗随机数。
+      const c = s.tiles.map((t, i) => (t.owner === seat && t.mortgaged ? i : -1)).filter((i) => i >= 0)
+        .map((i) => { const full = redeemCost(s, i); return { i, full, cost: full - Math.min(RULES.dangSkillCap, Math.round(full * RULES.dangSkillRedeemRate)) }; })
+        .filter((o) => o.cost <= p.cash)
+        .sort((a, b) => b.full - a.full || a.i - b.i)[0];
+      if (c) { p.cash -= c.cost; s.tiles[c.i].mortgaged = false; ctx.ev.push({ t: 'redeem', seat, tile: c.i, cost: c.cost }); }
+      else { p.cash += RULES.dangSkillCash; ctx.ev.push({ t: 'bonus', seat, amount: RULES.dangSkillCash }); }
+      break;
+    }
     case 'rock': {
       p.shield = true;
       const rich = s.seats.filter((q) => q.seat !== seat && !q.bankrupt).sort((a, b) => b.cash - a.cash || a.seat - b.seat)[0];
@@ -1008,7 +1027,7 @@ function mortgageAction(ctx: Ctx, seat: number, kind: 'mortgage' | 'redeem', til
   if (t.owner !== seat) return '这不是你的地产';
   if (kind === 'mortgage') {
     if (t.mortgaged) return '该地产已在抵押中';
-    const amount = mortgageValue(s, tile);
+    const amount = mortgagePayout(s, seat, tile);
     p.cash += amount; t.mortgaged = true;
     ctx.ev.push({ t: 'mortgage', seat, tile, amount });
   } else {

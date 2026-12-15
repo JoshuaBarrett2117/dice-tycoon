@@ -77,7 +77,7 @@ export async function showShop(note = '', ok = false) {
     else if (!has) btn = `<button class="btn gold sm" data-buy="${i.id}" ${poor ? 'data-poor="1"' : ''}>购买</button>`;
     else if (on) btn = `<button class="btn green sm" data-eq="${i.id}" data-on="0">${glyph('check', 14)}已装备</button>`;
     else btn = `<button class="btn blue sm" data-eq="${i.id}" data-on="1">装备</button>`;
-    return `<div class="pcard ${i.kind} ${on ? 'equipped' : has ? 'owned' : ''}">
+    return `<div class="pcard ${i.kind}${i.char ? ` c-${i.char}` : ''} ${on ? 'equipped' : has ? 'owned' : ''}">
       <div class="pimg">${K.img(K.productImg(i.id), '', i.name)}${i.new ? '<span class="ptag nw">新品</span>' : i.hot ? '<span class="ptag ht">热销</span>' : on ? '<span class="ptag eq">装备中</span>' : has ? '<span class="ptag own">已拥有</span>' : ''}</div>
       <div class="pname">${esc(i.name)}</div><div class="psub">${esc(sub)}${i.sales ? ` · 已售 ${i.sales}` : ''}</div>
       <div class="pfoot">${has ? '<span class="free">已购</span>' : K.coin(i.price, poor ? 'poor' : '')}${btn}</div>

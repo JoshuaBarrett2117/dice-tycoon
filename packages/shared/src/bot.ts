@@ -156,6 +156,9 @@ function auctionLimit(s: GameState, seat: number, tile: number): number {
 
 export function botAction(s: GameState, seat: number): Action {
   if (s.phase === 'roll') {
+    // v1.15 典当阿当：技能就绪且有自有抵押地产时，先「赎当」半价赎回，再走常规抵押 / 赎回判断（避免全价赎回）
+    const me = s.seats[seat];
+    if (me.charId === 'dang' && me.skillCd === 0 && s.tiles.some((t) => t.owner === seat && t.mortgaged) && applyAction(s, seat, { type: 'useSkill' }).ok) return { type: 'useSkill' };
     const m = mortgageDecision(s, seat);
     if (m && applyAction(s, seat, m).ok) return m;
     return preRollAction(s, seat) ?? { type: 'roll', zone: chooseZone(s, seat) };
